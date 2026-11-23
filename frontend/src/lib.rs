@@ -55,6 +55,7 @@ pub fn parse_routine(
     routine().parse(source_code).into_result()
 }
 
+#[mutants::skip]
 #[cfg(any(test, feature = "fuzzing"))]
 pub fn print_errors(errors: &[Rich<'_, char, SimpleSpan, ParsingError>], source_code: &str) {
     for error in errors {
