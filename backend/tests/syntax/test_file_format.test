@@ -1,0 +1,29 @@
+---Routine entry-point:
+ ; This is a test site to display the current capacities of the RSM Project.
+ ; All the included test files are run on every merge to main as part of the CICD pipeline.
+ ; 
+ ; Test files are divided into segments using "---"
+ ;
+ ; Current focus
+ ; - Function calling
+ ; - Multi file projects 
+ ;
+ ; On my radar but not a focuse
+ ; - Anything to do with indirection 
+ ; - Anything to do with global variables
+ ;
+ ; Future plans
+ ; I eventually want to get to the point of adding:
+ ; - Variable renaming
+ ; - Linting framework
+ ; - Extract/Inline function
+ ; - Testing Framework
+ ; but that is quite a ways of yet.
+
+
+---Routine second-routine:
+; start of second routine file
+
+---SyntaxError:
+---RuntimeError:
+---Output:
