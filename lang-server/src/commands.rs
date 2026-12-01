@@ -57,8 +57,10 @@ impl Commands {
                     let parse_result = document.ir().clone();
 
                     match parse_result.into_result() {
-                        Ok(routine) => {
-                            let byte_code = backend::compile_routine(routine);
+                        Ok(test_file) => {
+                            //only support for single routine right now.
+                            let byte_code =
+                                backend::compile_routine(test_file.routine[0].1.clone());
                             let mut job = Job::new(&byte_code);
                             job.run();
                             job.buffer.clone()

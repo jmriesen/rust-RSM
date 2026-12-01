@@ -77,12 +77,13 @@ pub fn routine<'src>() -> impl Parser<'src, &'src str, Routine, Extra<'src>> {
         .and_is(just("\n---").not())
         .repeated()
         .collect::<Vec<_>>()
+        .then_ignore(just("\n").or_not())
 }
 
 pub fn test_segment_string_data<'src>(
     segment_name: &'static str,
 ) -> impl Parser<'src, &'src str, String, Extra<'src>> {
-    just("\n---")
+    just("---")
         .then(just(segment_name))
         .then(just(":\n"))
         // Stop before we get to the next segment.
@@ -101,6 +102,7 @@ pub fn test_segment_string_data<'src>(
                 .to_slice()
                 .map(String::from),
         )
+        .then_ignore(just("\n").or_not())
 }
 
 pub fn test_segment_string_routine<'src>()
@@ -119,7 +121,7 @@ pub fn test_segment_string_routine<'src>()
     //Ignore the trailing metadata in the test files.
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct TestFile {
     pub routine: Vec<(String, Routine)>,
     pub syntax_error: Option<String>,
@@ -137,6 +139,8 @@ pub struct TestFile {
 /// ---Lints:
 pub fn test_file<'src>() -> impl Parser<'src, &'src str, TestFile, Extra<'src>> {
     test_segment_string_routine()
+        .repeated()
+        .collect()
         .then(test_segment_string_data("SyntaxError").or_not())
         .then(test_segment_string_data("RuntimeError").or_not())
         .then(test_segment_string_data("Output").or_not())
@@ -145,7 +149,7 @@ pub fn test_file<'src>() -> impl Parser<'src, &'src str, TestFile, Extra<'src>> 
         .then_ignore(just("\n").or_not())
         .map(
             |((((routine, syntax_error), runtime_error), output), lints)| TestFile {
-                routine: vec![routine],
+                routine: routine,
                 syntax_error,
                 runtime_error,
                 output,
