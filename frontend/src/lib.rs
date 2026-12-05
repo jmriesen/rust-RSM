@@ -19,10 +19,10 @@ fn check_line_lengths(source_code: &str) -> Result<(), ParsingError> {
     }
 }
 
-#[derive(Error, Debug, PartialEq, Clone, Copy, Eq, PartialOrd, Ord, Hash)]
+#[derive(Error, Debug, PartialEq, Clone, Eq, PartialOrd, Ord, Hash)]
 pub enum ParsingError {
     #[error("{}",.0)]
-    ParserError(&'static str),
+    ParserError(String),
     //TODO: verify if this is strictly true according to the speck.
     #[error("Tags can only be found at line level zero")]
     TagsLineLevelMustBeZero,

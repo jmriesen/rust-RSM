@@ -41,6 +41,7 @@ pub(crate) enum RuntimeError {
     #[error("Undefined Index variable")]
     UndefinedIndexVariable,
     #[error("Not yet supported {}",.0)]
+    #[allow(unused)]
     NotYetSupported(&'static str),
     #[error("Too few formal parameters")]
     ToManyArgumentsPassed,

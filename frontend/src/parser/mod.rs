@@ -23,6 +23,7 @@ mod commands;
 mod expression;
 mod line;
 mod separated_by;
+mod test_files;
 mod variable;
 use expression::expression;
 
@@ -35,6 +36,7 @@ use crate::{
         variable::{identifier, local_variable_no_subscripts, variable},
     },
 };
+pub use test_files::{TestFile, test_file};
 
 pub fn peek<'src, U, B>(item: B) -> AndIs<Empty<&'src str, Extra<'src>>, B, U>
 where
@@ -78,84 +80,6 @@ pub fn routine<'src>() -> impl Parser<'src, &'src str, Routine, Extra<'src>> {
         .repeated()
         .collect::<Vec<_>>()
         .then_ignore(just("\n").or_not())
-}
-
-pub fn test_segment_string_data<'src>(
-    segment_name: &'static str,
-) -> impl Parser<'src, &'src str, String, Extra<'src>> {
-    just("---")
-        .then(just(segment_name))
-        .then(just(":\n"))
-        // Stop before we get to the next segment.
-        .ignore_then(
-            any()
-                .and_is(
-                    choice((
-                        //Formatting comment
-                        end(),
-                        just("\n").then(end()).ignored(),
-                        just("\n---").ignored(),
-                    ))
-                    .not(),
-                )
-                .repeated()
-                .to_slice()
-                .map(String::from),
-        )
-        .then_ignore(just("\n").or_not())
-}
-
-pub fn test_segment_string_routine<'src>()
--> impl Parser<'src, &'src str, (String, Routine), Extra<'src>> {
-    just("---Routine ")
-        .ignore_then(
-            any()
-                .and_is(just(":").not())
-                .repeated()
-                .to_slice()
-                .map(String::from),
-        )
-        .then_ignore(just(":"))
-        .then_ignore(just("\n"))
-        .then(routine())
-    //Ignore the trailing metadata in the test files.
-}
-
-#[derive(Debug, Clone)]
-pub struct TestFile {
-    pub routine: Vec<(String, Routine)>,
-    pub syntax_error: Option<String>,
-    pub runtime_error: Option<String>,
-    pub output: Option<String>,
-    pub lints: Option<String>,
-}
-
-/// Test file format
-/// Code to execute
-/// ---Routine File_Name:
-/// ---SyntaxError:
-/// ---RuntimeError:
-/// ---Output:
-/// ---Lints:
-pub fn test_file<'src>() -> impl Parser<'src, &'src str, TestFile, Extra<'src>> {
-    test_segment_string_routine()
-        .repeated()
-        .collect()
-        .then(test_segment_string_data("SyntaxError").or_not())
-        .then(test_segment_string_data("RuntimeError").or_not())
-        .then(test_segment_string_data("Output").or_not())
-        .then(test_segment_string_data("Lints").or_not())
-        //Stupid ide may or may not insert a newline at the end of files.
-        .then_ignore(just("\n").or_not())
-        .map(
-            |((((routine, syntax_error), runtime_error), output), lints)| TestFile {
-                routine: routine,
-                syntax_error,
-                runtime_error,
-                output,
-                lints,
-            },
-        )
 }
 
 fn space_or_eol<'src>() -> impl Parser<'src, &'src str, (), Extra<'src>> {
