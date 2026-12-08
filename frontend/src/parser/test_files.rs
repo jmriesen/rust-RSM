@@ -1,5 +1,5 @@
 pub use chumsky::Parser;
-use chumsky::prelude::*;
+use chumsky::{prelude::*, text::newline};
 use ir::Routine;
 
 use crate::{
@@ -48,23 +48,13 @@ pub fn test_file<'src>() -> impl Parser<'src, &'src str, TestFile, Extra<'src>> 
 fn string_data_segment<'src>(
     segment_name: &'static str,
 ) -> impl Parser<'src, &'src str, String, Extra<'src>> {
-    section_heading()
-        .validate(move |section_name, extra, emiter| {
-            if segment_name == section_name {
-                emiter.emit(Rich::custom(
-                    extra.span(),
-                    ParsingError::ParserError(format!("expected: {segment_name} found: ")),
-                ));
-            }
-            ()
-        })
+    heading(just(segment_name))
         // Stop before we get to the next segment.
         .ignore_then(
             any()
                 .and_is(
                     choice((
                         //Formatting comment
-                        end(),
                         just("\n").then(end()).ignored(),
                         just("\n---").ignored(),
                     ))
@@ -92,14 +82,35 @@ fn test_segment_string_routine<'src>()
         .then(routine())
     //Ignore the trailing metadata in the test files.
 }
-fn section_heading<'src>() -> impl Parser<'src, &'src str, String, Extra<'src>> {
-    just("---")
-        .ignore_then(
-            any()
-                .and_is(just(":").not())
-                .repeated()
-                .to_slice()
-                .map(String::from),
-        )
-        .then_ignore(just(":\n"))
+
+//Extract heading name
+// Consumes a line
+fn heading<'src>(
+    label: impl Parser<'src, &'src str, &'src str, Extra<'src>>,
+) -> impl Parser<'src, &'src str, &'src str, Extra<'src>> {
+    label.delimited_by(just("---"), just(":\n"))
+}
+
+fn segment_end_marker<'src>() -> impl Parser<'src, &'src str, &'src str, Extra<'src>> {
+    just("###\n")
+}
+
+// Lines always end \n.
+// Routine always consumes a full line.
+// File format standard reject if a file does not do this.
+fn segment<'src, T>(
+    label: impl Parser<'src, &'src str, &'src str, Extra<'src>>,
+    body: impl Parser<'src, &'src str, T, Extra<'src>>,
+) -> impl Parser<'src, &'src str, (&'src str, T), Extra<'src>> {
+    heading(label).then(body).then_ignore(segment_end_marker())
+}
+
+fn text_body<'src>() -> impl Parser<'src, &'src str, &'src str, Extra<'src>> {
+    let line_of_text = none_of("\n").repeated().then(just("\n"));
+    line_of_text
+        //I really don't like how this peaks in here.
+        //Could/should I do two parsing passes?
+        .and_is(segment_end_marker().not())
+        .repeated()
+        .to_slice()
 }
