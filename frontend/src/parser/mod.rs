@@ -1,3 +1,4 @@
+pub use chumsky::Parser;
 use chumsky::{IterParser, combinator::AndIs, prelude::*, primitive::Empty};
 use ir::{
     Expression::{self},
@@ -22,6 +23,7 @@ mod commands;
 mod expression;
 mod line;
 mod separated_by;
+mod test_files;
 mod variable;
 use expression::expression;
 
@@ -34,6 +36,7 @@ use crate::{
         variable::{identifier, local_variable_no_subscripts, variable},
     },
 };
+pub use test_files::{TestFile, test_file};
 
 pub fn peek<'src, U, B>(item: B) -> AndIs<Empty<&'src str, Extra<'src>>, B, U>
 where
@@ -72,12 +75,10 @@ fn args_list<'src, T>(
 
 pub fn routine<'src>() -> impl Parser<'src, &'src str, Routine, Extra<'src>> {
     line_parser()
-        .and_is(just("---").not())
+        // Stop before we get to metadata used for testing.
         .repeated()
         .collect::<Vec<_>>()
-        .then_ignore(just("\n").repeated())
-        //Ignore the trailing metadata in the test files.
-        .then_ignore(just("---").then(any().repeated()).or_not())
+        .then_ignore(just("\n").or_not())
 }
 
 fn space_or_eol<'src>() -> impl Parser<'src, &'src str, (), Extra<'src>> {

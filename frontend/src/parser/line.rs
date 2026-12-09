@@ -6,7 +6,7 @@ use crate::{
     parser::{
         Extra,
         commands::{command, comment},
-        eol, space_or_eol,
+        space_or_eol,
         variable::identifier,
     },
 };
@@ -29,13 +29,28 @@ pub fn line_parser<'src>() -> impl Parser<'src, &'src str, Line, Extra<'src>> {
         .spanned()
         .map(Spanned::from);
 
-    let line_level = just(".").repeated().count().map(|level| level as u16);
+    let line_level = just(".")
+        .padded()
+        .repeated()
+        .count()
+        .map(|level| level as u16);
 
     let commands = command()
         //Try to find next command
-        .recover_with(skip_then_retry_until(
-            any().and_is(eol().not()).ignored(),
-            eol(),
+        .recover_with(via_parser(
+            // Skip forward over anything that is not a command or newline.
+            // NOTE: the at at_least(1) is important otherwise this parser can infinitely loop
+            (none_of("\n").and_is(command().not()).repeated().at_least(1)).ignore_then(
+                //Parse command we found or insert error command.
+                choice((
+                    command(),
+                    just("\n")
+                        .rewind()
+                        .to(Command::Error)
+                        .spanned()
+                        .map(Spanned::from),
+                )),
+            ),
         ))
         .repeated()
         .collect()
@@ -45,24 +60,17 @@ pub fn line_parser<'src>() -> impl Parser<'src, &'src str, Line, Extra<'src>> {
         .or_not()
         .then(
             one_of(" \t")
-                .then_ignore(just(" ").repeated())
                 .ignore_then(line_level)
-                .then_ignore(just(" ").repeated())
-                .then(commands)
+                .then(commands.or_not().map(|x| x.unwrap_or_default()))
                 .or_not()
-                .map(|level_commands| level_commands.unwrap_or((0, vec![]))),
+                .map(|x| x.unwrap_or((0, vec![]))),
         )
-        //If there is anything left we don't understand (probably a bad command skip it and move to
-        //end of line)
-        .then_ignore(eol().recover_with(skip_then_retry_until(any().ignored(), eol())))
-        // Explicitly disallowing matching to just end
-        // Without this the routine parser can get into an infinite loop
-        .and_is(end().not())
         .map(|(tag, (level, commands))| Line {
             tag,
             level,
             commands,
         }))
+    .then_ignore(just("\n").ignored())
     .validate(|line, extra, emitter| {
         if line.tag.is_some() && line.level != 0 {
             emitter.emit(Rich::custom(
@@ -88,23 +96,23 @@ mod test {
     use super::*;
     #[test]
     fn tag_no_commands() {
-        insta::assert_debug_snapshot!(line_parser().parse("foo").into_output_errors());
+        insta::assert_debug_snapshot!(line_parser().parse("foo\n").into_output_errors());
     }
 
     #[test]
     fn tag_and_commands() {
-        insta::assert_debug_snapshot!(line_parser().parse("foo w !").into_output_errors());
+        insta::assert_debug_snapshot!(line_parser().parse("foo w !\n").into_output_errors());
     }
 
     #[test]
     fn line_levels_and_command() {
-        insta::assert_debug_snapshot!(line_parser().parse(" ...w !").into_output_errors());
+        insta::assert_debug_snapshot!(line_parser().parse(" ...w !\n").into_output_errors());
     }
 
     #[test]
     fn tag_and_line_level_not_allowed() {
         //Note currently parsing as an error
-        insta::assert_debug_snapshot!(line_parser().parse("foo ...w !").into_output_errors());
+        insta::assert_debug_snapshot!(line_parser().parse("foo ...w !\n").into_output_errors());
     }
 
     #[test]
@@ -113,7 +121,7 @@ mod test {
         insta::assert_debug_snapshot!(
             line_parser()
                 //                -><- write is missing and argument
-                .parse(" set i=1 w !, ")
+                .parse(" set i=1 w !, \n")
                 .into_output_errors()
         );
     }
@@ -122,7 +130,7 @@ mod test {
         insta::assert_debug_snapshot!(
             line_parser()
                 //                -><- write is missing and argument
-                .parse(" set i=1 w !, s i=1")
+                .parse(" set i=1 w !, s i=1\n")
                 .into_output_errors()
         );
     }

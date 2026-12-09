@@ -1,6 +1,6 @@
 ---
 source: frontend/src/parser/line.rs
-expression: "line_parser().parse(\"foo ...w !\").into_output_errors()"
+expression: "line_parser().parse(\"foo ...w !\\n\").into_output_errors()"
 ---
 (
     Some(
@@ -34,6 +34,6 @@ expression: "line_parser().parse(\"foo ...w !\").into_output_errors()"
         },
     ),
     [
-        Tags can only be found at line level zero at 0..10,
+        Tags can only be found at line level zero at 0..11,
     ],
 )
