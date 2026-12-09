@@ -469,13 +469,13 @@ mod test {
 
         let mut job = Job::new(&byte_code);
         job.run();
-        assert_eq!(job.buffer, test_file.output.unwrap_or_default());
+        assert_eq!(job.buffer, test_file.output);
         // All values must be used if they were added
         assert_eq!(job.stack.0, vec![]);
         // We should exit all the do stacks
         assert!(job.call_stack.is_empty());
 
-        let error_message = job.error.map(|x| x.to_string());
+        let error_message = job.error.map(|x| x.to_string()).unwrap_or_default();
         assert_eq!(error_message, test_file.runtime_error);
     }
 
@@ -498,7 +498,7 @@ mod test {
         print_errors(&errors, &content);
         assert_eq!(
             errors.iter().map(|x| x.to_string()).collect::<String>(),
-            format.unwrap().syntax_error.unwrap()
+            format.unwrap().syntax_error
         );
     }
 }
