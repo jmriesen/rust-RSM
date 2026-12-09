@@ -65,7 +65,8 @@ pub mod test {
 
     use crate::compile_routine;
     pub fn test_compile_command(source_code: &str) -> Vec<u8> {
-        let source_code = format!(" {source_code}");
+        //NOTE: POXES standard says that all lines end with a \n.
+        let source_code = format!(" {source_code}\n");
         let commands = parse_routine(&source_code)
             .inspect_err(|x| print_errors(x, &source_code))
             .unwrap();

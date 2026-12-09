@@ -76,7 +76,6 @@ fn args_list<'src, T>(
 pub fn routine<'src>() -> impl Parser<'src, &'src str, Routine, Extra<'src>> {
     line_parser()
         // Stop before we get to metadata used for testing.
-        .and_is(just("\n---").not())
         .repeated()
         .collect::<Vec<_>>()
         .then_ignore(just("\n").or_not())
