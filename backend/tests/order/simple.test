@@ -30,6 +30,16 @@
  w $Order(A(3,10,3)),!
  w $Order(A(-2)),!
  w $Order(A("-5A")),!
+ ;
+ w "Forward/Reverse-Reference/value pairs",!
+ w $Order(A(3,1),1),!
+ w $Order(A(3,10),1),!
+ w $Order(A(3,10,""),1),!
+ w $Order(A(3,10,3),1),!
+ w $Order(A(3,1),-1),!
+ w $Order(A(3,10),-1),!
+ w $Order(A(3,10,""),-1),!
+ w $Order(A(""),-1),!
 
 ---Output:
 Top level traversal
@@ -68,4 +78,13 @@ Reference/value pairs
 
 2
 5A
+Forward/Reverse-Reference/value pairs
+2
+
+3
+
+
+2
+3
+B
 
