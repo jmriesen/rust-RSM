@@ -209,3 +209,25 @@ impl LegacyEncoding for PushVar {
         self.var.encode(byte_code);
     }
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct PushVarArg {
+    pub var: BuildVarInstructions,
+}
+
+impl LegacyEncoding for PushVarArg {
+    fn decode(decoder: &mut AssemblyDecoder<'_>) -> Option<Self> {
+        const BUILD: u8 = VarContext::BuildNullable as u8;
+        if let [BUILD] = decoder.consume_n() {
+            let name = LegacyEncoding::decode(decoder).unwrap();
+            Some(Self { var: name })
+        } else {
+            None
+        }
+    }
+    fn encode(&self, byte_code: &mut crate::ByteCode) {
+        use crate::byte_code::EncoderExt;
+        byte_code.push_raw(VarContext::BuildNullable as u8);
+        self.var.encode(byte_code);
+    }
+}

@@ -21,7 +21,7 @@ use crate::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::{AssemblyDecoder, ProgramCounter},
     },
-    variable::{BuildVarInstructions, LoadVar, PushVar},
+    variable::{BuildVarInstructions, LoadVar, PushVar, PushVarArg},
 };
 use ir::{
     commands::NewKind,
@@ -29,7 +29,10 @@ use ir::{
 };
 use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, fmt::Debug};
-use symbol_table::{CreationError, MVar, SymbolTable, key::Path};
+use symbol_table::{
+    CreationError, MVar, SymbolTable,
+    key::{Path, PathBound, PathType},
+};
 use thiserror::Error;
 use value::Value;
 mod do_calls;
@@ -78,6 +81,7 @@ pub(crate) struct DoFrame<'a> {
 enum StackValue {
     Value(value::Value),
     Var(MVar<Path>),
+    Bound(MVar<PathBound>),
     VarUndefined,
 }
 #[derive(Debug, PartialEq)]
@@ -97,11 +101,22 @@ impl Stack {
     pub fn push_var(&mut self, value: MVar<Path>) {
         self.0.push(StackValue::Var(value))
     }
+    pub fn push_bound(&mut self, bound: MVar<PathBound>) {
+        self.0.push(StackValue::Bound(bound))
+    }
     #[track_caller]
     pub fn pop_var(&mut self) -> MVar<Path> {
         match self.0.pop() {
             Some(StackValue::Var(value)) => value,
             Some(_) => panic!("Top of stack was not a mumps var"),
+            None => panic!("Tried to pop empty Stack"),
+        }
+    }
+    #[track_caller]
+    pub fn pop_bound(&mut self) -> MVar<PathBound> {
+        match self.0.pop() {
+            Some(StackValue::Bound(value)) => value,
+            Some(_) => panic!("Top of stack was not a mumps var bound"),
             None => panic!("Tried to pop empty Stack"),
         }
     }
@@ -160,6 +175,7 @@ impl LegacyEncoding for TEMP {
 pub(crate) trait StackAssemblyTrait: LegacyEncoding {}
 StackAssembally! {
     LoadVar,
+    PushVarArg,
     SetCodes,
     Value,
     WriteCodes,
@@ -309,7 +325,9 @@ impl<'a> Job<'a> {
                             self.symbol_table.set(&var, &val).unwrap();
                         }
                     },
-                    StackAssembally::TEMP { .. } => {}
+                    StackAssembally::TEMP { .. } => {
+                        panic!("Temp was invoked")
+                    }
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
                         if let E::If = command {
@@ -404,6 +422,14 @@ impl<'a> Job<'a> {
                             let data = self.symbol_table.data(&var);
                             self.stack.push_val(data.into());
                         }
+                        FunctionCodes::Order => {
+                            //let _direction = self.stack.pop_val();
+                            let var = self.stack.pop_bound();
+                            let order = self
+                                .symbol_table
+                                .order(&var, symbol_table::Direction::Forward);
+                            self.stack.push_val(order.unwrap_or_default());
+                        }
                         _ => todo!("not yet supported"),
                     },
                     StackAssembally::ArgmentCodes(argment_codes) => {
@@ -413,6 +439,10 @@ impl<'a> Job<'a> {
                             }
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
+                    }
+                    StackAssembally::PushVarArg(bound) => {
+                        let bound = Self::build_var(&mut self.stack, bound.var);
+                        self.stack.push_bound(bound);
                     }
                 }
             } else {
@@ -437,13 +467,13 @@ impl<'a> Job<'a> {
         }
     }
 
-    pub fn build_var(r_values: &mut Stack, var: BuildVarInstructions) -> MVar<Path> {
+    pub fn build_var<K: PathType>(r_values: &mut Stack, var: BuildVarInstructions) -> MVar<K> {
         let mut subscripts = vec![];
         for _ in 0..var.subscripts {
             subscripts.push(r_values.pop_val());
         }
         subscripts.reverse();
-        MVar::new(var.name, Path::new(subscripts.iter()).unwrap())
+        MVar::new(var.name, K::new(subscripts.iter()).unwrap())
     }
 }
 

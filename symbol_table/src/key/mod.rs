@@ -71,6 +71,8 @@ pub enum PathCreationError {
 }
 
 pub mod conversions {
+    use crate::key::PathCreationError;
+
     use super::{IntermediateRepresentation, Path, PathBound, Segment, SegmentIterator, Value};
 
     /// `KeyType` is used to represent either type of Key and is used as a genetic type bound
@@ -82,9 +84,31 @@ pub mod conversions {
     pub trait PathType:
         std::borrow::Borrow<PathBound> + Clone + Into<PathBound> + PartialEq + Eq
     {
+        fn new<'a>(
+            values: impl IntoIterator<Item = &'a Value> + Clone,
+        ) -> Result<Self, PathCreationError>;
     }
-    impl PathType for PathBound {}
-    impl PathType for Path {}
+
+    impl PathType for PathBound {
+        fn new<'a>(values: impl IntoIterator<Item = &'a Value>) -> Result<Self, PathCreationError> {
+            let mut key = Self(Vec::new());
+            for value in values {
+                key = key.push(value)?;
+            }
+            Ok(key)
+        }
+    }
+    impl PathType for Path {
+        fn new<'a>(
+            values: impl IntoIterator<Item = &'a Value> + Clone,
+        ) -> Result<Self, PathCreationError> {
+            if values.clone().into_iter().any(|x| x == &Value::empty()) {
+                Err(PathCreationError::NullNonTerminalSegment)
+            } else {
+                Ok(Self(PathBound::new(values)?))
+            }
+        }
+    }
 
     // All Paths can be treated as path bounds
     impl std::borrow::Borrow<PathBound> for Path {
@@ -122,16 +146,6 @@ pub use conversions::PathType;
 use serde::{Deserialize, Serialize};
 
 impl Path {
-    pub fn new<'a>(
-        values: impl IntoIterator<Item = &'a Value> + Clone,
-    ) -> Result<Self, PathCreationError> {
-        if values.clone().into_iter().any(|x| x == &Value::empty()) {
-            Err(PathCreationError::NullNonTerminalSegment)
-        } else {
-            Ok(Self(PathBound::new(values)?))
-        }
-    }
-
     #[must_use]
     pub const fn empty() -> Self {
         Self(PathBound::empty())
@@ -139,14 +153,6 @@ impl Path {
 }
 
 impl PathBound {
-    pub fn new<'a>(values: impl IntoIterator<Item = &'a Value>) -> Result<Self, PathCreationError> {
-        let mut key = Self(Vec::new());
-        for value in values {
-            key = key.push(value)?;
-        }
-        Ok(key)
-    }
-
     /// Appends self to the provided Vec.
     /// The data is appended in the external format.
     /// The format is (<subscript1>,<subscript2> ...)
@@ -201,7 +207,7 @@ impl std::fmt::Debug for PathBound {
 #[cfg_attr(test, mutants::skip)]
 #[cfg(feature = "arbitrary")]
 mod fuzzing {
-    use super::{Path, PathBound};
+    use super::{Path, PathBound, conversions::PathType};
     use arbitrary::Arbitrary;
     impl<'a> Arbitrary<'a> for Path {
         fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {

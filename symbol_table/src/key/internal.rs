@@ -172,7 +172,7 @@ impl PartialOrd for PathBound {
 mod tests {
     use std::str::FromStr;
 
-    use crate::key::PathBound;
+    use crate::key::{PathBound, PathType};
 
     use value::Value;
     #[test]

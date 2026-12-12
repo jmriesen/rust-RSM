@@ -129,7 +129,7 @@ mod tests {
 #[cfg(test)]
 pub mod test_helpers {
     use super::*;
-    use crate::key::{Path, PathBound};
+    use crate::key::{Path, PathBound, PathType};
     use value::Value;
     #[must_use]
     pub fn var_m_nullable(name: &str, values: &[&str]) -> MVar<PathBound> {
