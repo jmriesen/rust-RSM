@@ -21,30 +21,19 @@ pub struct TestFile {
 /// ---Output:
 /// ---Lints:
 pub fn test_file<'src>() -> impl Parser<'src, &'src str, TestFile, Extra<'src>> {
+    let segment = |segment: &'static str| {
+        string_data_segment(segment)
+            .or_not()
+            .map(|x| x.unwrap_or_default())
+    };
     test_segment_string_routine()
         .repeated()
         .collect()
-        .then(
-            string_data_segment("SyntaxError")
-                .or_not()
-                .map(|x| x.unwrap_or_default()),
-        )
-        .then(
-            string_data_segment("RuntimeError")
-                .or_not()
-                .map(|x| x.unwrap_or_default()),
-        )
-        .then(
-            string_data_segment("Output")
-                .or_not()
-                .map(|x| x.unwrap_or_default()),
-        )
-        .then(
-            string_data_segment("Lints")
-                .or_not()
-                .map(|x| x.unwrap_or_default()),
-        )
-        //Some Ides will add newlines to make files POSIX compliant
+        .then(segment("SyntaxError"))
+        .then(segment("RuntimeError"))
+        .then(segment("Output"))
+        .then(segment("Lints"))
+        //Some IDEs will add newlines to make files POSIX compliant
         //https://stackoverflow.com/questions/729692/why-should-text-files-end-with-a-newline
         .then_ignore(just("\n").or_not())
         .map(
@@ -63,9 +52,10 @@ fn string_data_segment<'src>(
 ) -> impl Parser<'src, &'src str, String, Extra<'src>> {
     let line = none_of("\n").repeated().then(just("\n"));
     heading(just(segment_name))
-        // Stop before we get to the next segment.
         .ignore_then(
-            line.and_is(segment_start_marker().not())
+            line
+                // Stop before we get to the next segment.
+                .and_is(segment_start_marker().not())
                 .repeated()
                 .to_slice()
                 .map(String::from)
