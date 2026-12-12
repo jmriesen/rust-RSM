@@ -1,6 +1,8 @@
 use chumsky::{span::SimpleSpan, ParseResult, Parser};
-use frontend::{parser::routine, ParsingError};
-pub use ir::Routine;
+use frontend::{
+    parser::{test_file, TestFile},
+    ParsingError,
+};
 use tower_lsp::lsp_types::{
     Position, TextDocumentContentChangeEvent, TextDocumentSyncCapability, TextDocumentSyncKind,
 };
@@ -72,10 +74,10 @@ impl Document {
     }
     pub fn ir(
         &self,
-    ) -> ParseResult<Routine, chumsky::error::Rich<'_, char, SimpleSpan, ParsingError>> {
+    ) -> ParseResult<TestFile, chumsky::error::Rich<'_, char, SimpleSpan, ParsingError>> {
         //TODO: Might be nice to pre-compute/cash
         //Not doing it right now due to lifetimes of the error bounds
-        routine().parse(&self.source)
+        test_file().parse(&self.source)
     }
 }
 

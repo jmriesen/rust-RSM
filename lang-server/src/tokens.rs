@@ -125,10 +125,10 @@ pub fn remove_over_lapping(mut tokens: Vec<SemanticToken>) -> Vec<SemanticToken>
 
 impl crate::Document {
     pub fn tokens(&self) -> Vec<AbsolutToken> {
-        if let Some(routine) = self.ir().clone().into_output() {
+        if let Some(test_file) = self.ir().clone().into_output() {
             let index_to_position = &self.index_converter();
             let mut tokens = TokensVisitor::default();
-            for line in routine {
+            for line in test_file.routine.iter().map(|x| &x.1).flatten() {
                 line.drive(&mut tokens);
             }
 

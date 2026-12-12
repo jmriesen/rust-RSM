@@ -1,4 +1,5 @@
 import type { RegisterLocalProcessExtensionResult } from '@codingame/monaco-vscode-api/extensions';
+import * as vscode from 'vscode';
 import { configure } from './config.ts';
 import { MonacoVscodeApiWrapper } from 'monaco-languageclient/vscodeApiWrapper';
 import { LanguageClientWrapper } from 'monaco-languageclient/lcwrapper';
@@ -15,6 +16,8 @@ export const startDemo = async () => {
 
   const lcWrapper = new LanguageClientWrapper(configResult.languageClientConfig);
   await lcWrapper.start();
+  const doc = await vscode.workspace.openTextDocument(vscode.Uri.file("/workspace/syntax/test_file_format.m"));
+  vscode.window.showTextDocument(doc);
 
   console.log('RSM demo started');
 };

@@ -24,3 +24,4 @@ tags
 *.DS_Store
 tarpaulin-report.html
 tree-sitter-M/log.html
+**/*.pdf

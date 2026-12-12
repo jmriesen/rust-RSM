@@ -1,6 +1,6 @@
 ---
 source: frontend/src/parser/line.rs
-expression: "line_parser().parse(\" set i=1 w !, \").into_output_errors()"
+expression: "line_parser().parse(\" set i=1 w !, \\n\").into_output_errors()"
 ---
 (
     Some(
@@ -45,6 +45,10 @@ expression: "line_parser().parse(\" set i=1 w !, \").into_output_errors()"
                         },
                     ),
                     span: 1..8,
+                },
+                Spanned {
+                    inner: Error,
+                    span: 14..14,
                 },
             ],
         },
