@@ -1,6 +1,6 @@
 use crate::{
     Compile,
-    byte_code::{ByteCode, JumpOffset},
+    byte_code::{ByteCode, EncoderExt, JumpOffset},
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
     macros,
@@ -12,6 +12,7 @@ use ir::{
     expression::NumberLiteral,
     intrinsic_functions::{Function, SelectTerm, VarFunction},
 };
+use serde::{Deserialize, Serialize};
 use value::Value;
 
 macros::OpCodes!(
@@ -38,24 +39,42 @@ FunctionCodes {
     Increment = 98,
     Name = 117,
     Order = 119,
-    //NOTE: I don't really like this.
-    //It is a hack and I should reevaluate what the correct paradigm here should be.
-    Order2 = 120,
     Query = 126,
 }
 );
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct FunctionAsm {
+    pub code: FunctionCodes,
+    pub num_optional_args: u8,
+}
+
+impl LegacyEncoding for FunctionAsm {
+    fn decode(decoder: &mut crate::runtime::program_counter::AssemblyDecoder<'_>) -> Option<Self> {
+        Some(Self {
+            code: LegacyEncoding::decode(decoder)?,
+            num_optional_args: decoder.consume_n::<1>()[0],
+        })
+    }
+
+    fn encode(&self, decoder: &mut crate::byte_code::ByteCode) {
+        self.code.encode(decoder);
+        decoder.push_raw(self.num_optional_args)
+    }
+}
+
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED, OPTIONAL> {
     type Context = FunctionCodes;
-    fn compile(&self, comp: &mut ByteCode, fn_code_base: &FunctionCodes) {
+    fn compile(&self, comp: &mut ByteCode, kind: &FunctionCodes) {
         let required_args = self.required.iter();
         let optional_args = self.optional.iter().filter_map(|x| x.as_ref());
         for arg in required_args.chain(optional_args.clone()) {
             arg.compile(comp, &ExpressionContext::Eval);
         }
-        comp.push_asm(StackAssembally::TEMP(TEMP(
-            *fn_code_base as u8 + optional_args.count() as u8,
-        )));
+        comp.push_asm(StackAssembally::FunctionAsm(FunctionAsm {
+            code: *kind,
+            num_optional_args: optional_args.count() as u8,
+        }));
     }
 }
 

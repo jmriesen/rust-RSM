@@ -12,7 +12,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
-    intrinsic_functions::FunctionCodes,
+    intrinsic_functions::{FunctionAsm, FunctionCodes},
     line_info::{EndLine, StartLine},
     macros::StackAssembally,
     operators::{BinaryApply, UnaryApply},
@@ -197,7 +197,7 @@ StackAssembally! {
     Test,
     NewStackAsm,
     ExtrinsicFunctionCall,
-    FunctionCodes,
+    FunctionAsm,
     ArgmentCodes,
     TEMP,
 }
@@ -416,14 +416,14 @@ impl<'a> Job<'a> {
                             NewKind::Exclusive => self.symbol_table.new_all_but(vars).unwrap(),
                         }
                     }
-                    StackAssembally::FunctionCodes(function_codes) => match function_codes {
+                    StackAssembally::FunctionAsm(function) => match function.code {
                         FunctionCodes::Data => {
                             let var = self.stack.pop_var();
                             let data = self.symbol_table.data(&var);
                             self.stack.push_val(data.into());
                         }
-                        FunctionCodes::Order | FunctionCodes::Order2 => {
-                            let direction = if function_codes as u8 == FunctionCodes::Order2 as u8 {
+                        FunctionCodes::Order => {
+                            let direction = if function.num_optional_args == 1 {
                                 let direction = self.stack.pop_val();
                                 if direction == Value::from_str("-1").unwrap() {
                                     Direction::Backward
