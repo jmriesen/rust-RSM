@@ -90,6 +90,13 @@ impl Stack {
     pub fn push_val(&mut self, value: value::Value) {
         self.0.push(StackValue::Value(value))
     }
+
+    pub fn push_var(&mut self, value: MVar<Path>) {
+        self.0.push(StackValue::Var(value))
+    }
+    pub fn push_bound(&mut self, bound: MVar<PathBound>) {
+        self.0.push(StackValue::Bound(bound))
+    }
     #[track_caller]
     pub fn pop_val(&mut self) -> value::Value {
         match self.0.pop() {
@@ -97,12 +104,6 @@ impl Stack {
             Some(_) => panic!("Top of stack was not a mumps value"),
             None => panic!("Tried to pop empty Stack"),
         }
-    }
-    pub fn push_var(&mut self, value: MVar<Path>) {
-        self.0.push(StackValue::Var(value))
-    }
-    pub fn push_bound(&mut self, bound: MVar<PathBound>) {
-        self.0.push(StackValue::Bound(bound))
     }
     #[track_caller]
     pub fn pop_var(&mut self) -> MVar<Path> {
