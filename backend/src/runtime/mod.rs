@@ -28,9 +28,9 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, fmt::Debug};
+use std::{cmp::Ordering, fmt::Debug, str::FromStr};
 use symbol_table::{
-    CreationError, MVar, SymbolTable,
+    CreationError, Direction, MVar, SymbolTable,
     key::{Path, PathBound, PathType},
 };
 use thiserror::Error;
@@ -422,12 +422,19 @@ impl<'a> Job<'a> {
                             let data = self.symbol_table.data(&var);
                             self.stack.push_val(data.into());
                         }
-                        FunctionCodes::Order => {
-                            //let _direction = self.stack.pop_val();
+                        FunctionCodes::Order | FunctionCodes::Order2 => {
+                            let direction = if function_codes as u8 == FunctionCodes::Order2 as u8 {
+                                let direction = self.stack.pop_val();
+                                if direction == Value::from_str("-1").unwrap() {
+                                    Direction::Backward
+                                } else {
+                                    Direction::Forward
+                                }
+                            } else {
+                                Direction::Forward
+                            };
                             let var = self.stack.pop_bound();
-                            let order = self
-                                .symbol_table
-                                .order(&var, symbol_table::Direction::Forward);
+                            let order = self.symbol_table.order(&var, direction);
                             self.stack.push_val(order.unwrap_or_default());
                         }
                         _ => todo!("not yet supported"),

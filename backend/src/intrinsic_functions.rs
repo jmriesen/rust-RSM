@@ -38,6 +38,9 @@ FunctionCodes {
     Increment = 98,
     Name = 117,
     Order = 119,
+    //NOTE: I don't really like this.
+    //It is a hack and I should reevaluate what the correct paradigm here should be.
+    Order2 = 120,
     Query = 126,
 }
 );
