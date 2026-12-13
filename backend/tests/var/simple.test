@@ -1,6 +1,21 @@
 ---Routine entry:
  s i=5
  w i
-
+ ; NOTE indented since runtime is not yet implemented, but I still wanted to test the parser.
+ . w ^SomeString
+ . w ^[atom]varName
+ . w ^|atom|varName
+ . w ^[atom1,atom2]varName
+ . w SomeString(sub1)
+ . w ^SomeString(sub1)
+ . w ^(sub1)
+ . w ^|atom|varName(sub1)
+ . w ^[atom1,atom2]varName(sub1)
+ . w SomeString(sub1,sub2)
+ . w ^SomeString(sub1,sub2)
+ . w ^|atom|varName(sub1,sub2)
+ . w ^[atom1,atom2]varName(sub1,sub2)
+ . w @atom@(sub1,sub2)
+ . w @varName
 ---Output:
 5

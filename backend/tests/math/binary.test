@@ -1,0 +1,20 @@
+---Routine entry:
+ w "Binary expression"
+ w !,1+1
+ w !,"With unary"
+ w !,1+-1
+ w !,-1+1
+ w !,"With grouping"
+ w !,10-(5+4)
+ w !,(10-5)+4
+ w !,10-5+4
+---Output:
+Binary expression
+2
+With unary
+0
+0
+With grouping
+1
+9
+9

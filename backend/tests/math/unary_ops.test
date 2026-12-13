@@ -7,6 +7,12 @@
  w !,'5
  w !,'0
  w !,'1
+ w !,"multiple unary expressions"
+ w !,+-+-+-+-+-234
+ w !,-10000
+ w !,--45
+ w !,-'-45
+
 
 ---Output:
 casting to num
@@ -16,4 +22,9 @@ casting to num
 Not operator
 0
 1
+0
+multiple unary expressions
+-234
+-10000
+45
 0

@@ -125,12 +125,12 @@ impl Compile for Variable {
                 VarContext::Eval => comp.push_asm(StackAssembally::LoadVar(LoadVar { var })),
                 VarContext::Build => comp.push_asm(StackAssembally::PushVar(PushVar { var })),
                 _ => {
-                    panic!("No longer supported");
+                    eprintln!("No longer supported");
                     //old_encoding(),
                 }
             }
         } else {
-            panic!("No longer supported");
+            eprintln!("No longer supported");
             //old_encoding()
         }
     }

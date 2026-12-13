@@ -1,0 +1,14 @@
+---Routine entry:
+ ; NOTE indented since runtime is not yet implemented, but I still wanted to test the parser.
+ . d tag:12
+ . d tag(90):12,tag^rou:0
+ . w $$tag()
+ . w $$tag^rou()
+ . w $$^rou()
+ . w $$tag(89)
+ . w $$tag(89,87)
+ . w $$tag(,87)
+ . w $$tag(,,,,)
+ . w $$tag(.name)
+ . w $$tag(89,.name)
+---Output:
