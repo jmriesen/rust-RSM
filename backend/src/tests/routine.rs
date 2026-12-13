@@ -29,6 +29,7 @@
  */
 #[cfg(test)]
 mod test {
+    /*
     use crate::test_compile_command;
     use ffi::parse::parse;
     use rstest::rstest;
@@ -51,4 +52,7 @@ mod test {
 
         assert_eq!(orignal, temp);
     }
+    */
+
+    //$crate::eprintln!("[{}:{}:{}]", $crate::file!(), $crate::line!(), $crate::column!())
 }

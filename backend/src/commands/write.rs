@@ -1,11 +1,8 @@
 use ir::{Expression, commands::Write};
 
 use crate::{
-    Compile,
-    byte_code::ByteCode,
-    expression::ExpressionContext,
-    macros::OpCodes,
-    runtime::{LegacyEncoding, StackAssembally},
+    Compile, byte_code::ByteCode, expression::ExpressionContext, macros::OpCodes,
+    runtime::StackAssembally,
 };
 
 OpCodes! {WriteCodes {

@@ -32,20 +32,21 @@ impl<'a> AssemblyDecoder<'a> {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ProgramCounter<'a> {
-    source: &'a [u8],
+    source: &'a [StackAssembally],
     program_counter: Location,
 }
 
 impl<'a> ProgramCounter<'a> {
     pub fn new(source: &'a ByteCode) -> Self {
         Self {
-            source: source.get_raw(),
+            source: &source.0,
             program_counter: Location(0),
         }
     }
 
+    /*
     /// Responsible for parsing **full** assembly instruction.
     /// This is atomic it will decode a full instruction and update the program counter,
     /// Or it will fail without modifying self's internal state.
@@ -61,6 +62,7 @@ impl<'a> ProgramCounter<'a> {
             None
         }
     }
+    */
 
     pub fn has_next(&self) -> bool {
         self.program_counter.0 == self.source.len()
@@ -83,12 +85,20 @@ impl<'a> ProgramCounter<'a> {
             };
         }
     }
+    pub fn next(&mut self) -> Option<&StackAssembally> {
+        let next = self.source.get(self.current_location().0);
+        if next.is_some() {
+            self.program_counter.0 += 1;
+        }
+        next
+    }
 
     pub(crate) fn current_location(&self) -> Location {
         self.program_counter
     }
 }
 
+/*
 mod debug {
     use crate::runtime::{StackAssembally, program_counter::ProgramCounter};
     use std::ops::Range;
@@ -138,3 +148,4 @@ mod debug {
         }
     }
 }
+*/

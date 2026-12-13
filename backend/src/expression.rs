@@ -4,7 +4,7 @@ use variable::VarContext;
 
 use crate::{
     byte_code::ByteCode,
-    runtime::{LegacyEncoding, StackAssembally, TEMP},
+    runtime::{StackAssembally, TEMP},
 };
 
 use super::*;
@@ -24,7 +24,7 @@ impl Compile for Expression {
             E::Number(num) => comp.push_asm(Asm::Value(num.inner.0.clone().into())),
             E::String(value) => comp.push_asm(Asm::Value(value.inner.0.clone())),
             E::Variable(var) => var.compile(comp, &VarContext::Eval),
-            E::IntrinsicVar(var) => var.encode(comp),
+            E::IntrinsicVar(var) => comp.push_asm(StackAssembally::IntrinsicVar(*var)),
             E::InderectExpression(exp) => {
                 exp.compile(comp, &ExpressionContext::Eval);
                 comp.push_asm(Asm::TEMP(TEMP(*context as u8)));
@@ -54,9 +54,9 @@ impl Compile for Expression {
                 // All External Commands expect at least 2 arguments
                 // If less than 2 arguments exist in the IR just pass the empty value.
                 for _ in args.len()..2 {
-                    ::value::Value::empty().encode(comp);
+                    comp.push_asm(StackAssembally::Value(::value::Value::empty()));
                 }
-                op_code.encode(comp);
+                comp.push_asm(StackAssembally::TEMP(TEMP(op_code.clone() as u8)));
             }
             E::IntrinsicFunction(intrinsic) => {
                 intrinsic.compile(comp, &());

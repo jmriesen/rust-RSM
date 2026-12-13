@@ -1,6 +1,4 @@
-use ir::IntrinsicVar;
-
-use crate::{macros::OpCodesForeign, runtime::LegacyEncoding};
+use crate::macros::OpCodesForeign;
 OpCodesForeign!(
     IntrinsicVar {
     Device => 80,

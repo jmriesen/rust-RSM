@@ -4,7 +4,7 @@ use crate::{
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
     macros,
-    runtime::{LegacyEncoding, StackAssembally, TEMP},
+    runtime::{StackAssembally, TEMP},
     variable::VarContext,
 };
 use ir::{
@@ -50,9 +50,8 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
         for arg in required_args.chain(optional_args.clone()) {
             arg.compile(comp, &ExpressionContext::Eval);
         }
-        comp.push_asm(StackAssembally::TEMP(TEMP(
-            *fn_code_base as u8 + optional_args.count() as u8,
-        )));
+        //TODO: differentiate between number of arguments passed.
+        comp.push_asm(StackAssembally::FunctionCodes(*fn_code_base));
     }
 }
 

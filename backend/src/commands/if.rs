@@ -1,11 +1,6 @@
 use ir::commands::r#if::If;
 
-use crate::{
-    Compile,
-    expression::ExpressionContext,
-    macros::OpCodes,
-    runtime::{LegacyEncoding, StackAssembally},
-};
+use crate::{Compile, expression::ExpressionContext, macros::OpCodes, runtime::StackAssembally};
 
 OpCodes! {
     IfElse {

@@ -34,6 +34,7 @@ mod test {
     use crate::test_compile_command;
     use ffi::parse::parse;
 
+    /*
     #[test]
     fn multiple_commands() {
         let source_code = "w 9 w 8 w 7 w 6 w 5 w 4 w 3";
@@ -80,4 +81,5 @@ mod test {
 
         assert_eq!(original, temp);
     }
+    */
 }

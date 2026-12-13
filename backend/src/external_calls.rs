@@ -1,6 +1,4 @@
-use ir::ExternalCalls;
-
-use crate::{macros::OpCodesForeign, runtime::LegacyEncoding};
+use crate::macros::OpCodesForeign;
 
 OpCodesForeign!(
 ExternalCalls {

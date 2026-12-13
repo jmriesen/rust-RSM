@@ -1,9 +1,6 @@
 use crate::{
-    Compile,
-    byte_code::ByteCode,
-    extrinsic_function::ExtrinsicFunctionContext,
-    macros::OpCode,
-    runtime::{LegacyEncoding, StackAssembally},
+    Compile, byte_code::ByteCode, extrinsic_function::ExtrinsicFunctionContext, macros::OpCode,
+    runtime::StackAssembally,
 };
 use ir::commands::r#do::Do;
 

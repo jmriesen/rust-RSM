@@ -1,5 +1,4 @@
 use crate::{
-    byte_code,
     commands::{
         r#do::DoArgLess,
         r#for::{ForEnd, ForFrame, ForMetaData, ForParameterType},
@@ -19,11 +18,12 @@ use crate::{
     routine::CompiledRoutine,
     runtime::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
-        program_counter::{AssemblyDecoder, ProgramCounter},
+        program_counter::ProgramCounter,
     },
     variable::{BuildVarInstructions, LoadVar, PushVar},
 };
 use ir::{
+    IntrinsicVar,
     commands::NewKind,
     operators::{Binary, Unary},
 };
@@ -124,15 +124,6 @@ pub struct Job<'a> {
     error: Option<RuntimeError>,
     routine: &'a CompiledRoutine,
 }
-/// This encoding scheme is based of what the original C code does.
-/// NOTE: It is not 100% comparable and I have deviated when I found the original encoding cumbersome .
-/// This is still used by regression testing code, but should not be considered stable.
-/// This will likely be replaced by a more Rusty (serde) implementation once decide that I can
-/// delete the reference encoding tests.
-pub trait LegacyEncoding: Sized {
-    fn decode(decoder: &mut AssemblyDecoder<'_>) -> Option<Self>;
-    fn encode(&self, decoder: &mut byte_code::ByteCode);
-}
 
 use crate::macros::OpCode;
 //TODO: Consider if there should be a better abstraction for intrinsic variables.
@@ -140,24 +131,13 @@ OpCode! {Test=94}
 OpCode! {EndCommand=4}
 OpCode! {NoOpCode=179}
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
 pub struct TEMP(pub u8);
 #[cfg_attr(test, mutants::skip)]
-impl LegacyEncoding for TEMP {
-    fn decode(decoder: &mut AssemblyDecoder<'_>) -> Option<Self> {
-        let [code] = decoder.consume_n();
-        //Always accept remove before production but helps during testing adding new types
-        Some(Self(code))
-    }
-    fn encode(&self, byte_code: &mut byte_code::ByteCode) {
-        use byte_code::EncoderExt;
-        byte_code.push_raw(self.0);
-    }
-}
 
 /// Marks something as a whole assembly instruction
-pub(crate) trait StackAssemblyTrait: LegacyEncoding {}
+pub(crate) trait StackAssemblyTrait {}
 StackAssembally! {
     LoadVar,
     SetCodes,
@@ -178,7 +158,7 @@ StackAssembally! {
     QuitCodes,
     Jump,
     DoArgLess,
-    Test,
+    IntrinsicVar,
     NewStackAsm,
     ExtrinsicFunctionCall,
     FunctionCodes,
@@ -188,6 +168,7 @@ StackAssembally! {
 
 impl<'a> Job<'a> {
     pub fn new(routine: &'a CompiledRoutine) -> Self {
+        dbg!(routine);
         let mut symbol_table = SymbolTable::default();
         symbol_table.push_new_frame();
         let mut job = Self {
@@ -210,10 +191,10 @@ impl<'a> Job<'a> {
     }
     pub fn run(&mut self) {
         while let Some(do_frame) = self.call_stack.last_mut() {
-            if let Some(instruction) = do_frame.pc.next() {
+            if let Some(instruction) = do_frame.pc.next().cloned() {
                 match instruction {
                     StackAssembally::Value(value) => {
-                        self.stack.push_val(value);
+                        self.stack.push_val(value.clone());
                     }
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
                         WriteCodes::Bang => self.buffer.push('\n'),
@@ -265,7 +246,7 @@ impl<'a> Job<'a> {
                             &mut self.symbol_table,
                             &mut self.call_stack,
                             &mut self.stack,
-                            call,
+                            &call,
                         ) {
                             Ok(()) => (),
                             Err(runtime_error) => self.error = Some(runtime_error),
@@ -276,13 +257,13 @@ impl<'a> Job<'a> {
                             do_frame.pc.current_location(),
                             &mut do_frame.for_stack,
                             &mut self.stack,
-                            meta_data,
+                            &meta_data,
                         );
                     }
                     StackAssembally::ForParameterType(r#type) => {
                         Self::initialize_for_range(
                             &mut do_frame.for_stack,
-                            r#type,
+                            &r#type,
                             &mut self.symbol_table,
                             &mut self.stack,
                             &mut do_frame.pc,
@@ -352,7 +333,7 @@ impl<'a> Job<'a> {
                     }
                     StackAssembally::QuitCodes(quit_codes) => {
                         let result = Self::quit(
-                            quit_codes,
+                            &quit_codes,
                             &mut self.stack,
                             &mut self.symbol_table,
                             &mut self.call_stack,
@@ -372,9 +353,14 @@ impl<'a> Job<'a> {
                             do_frame.pc.jump_offset(jump.target)
                         }
                     }
-                    StackAssembally::Test(_) => {
-                        self.stack.push_val(do_frame.test.into());
-                    }
+                    StackAssembally::IntrinsicVar(var) => match var {
+                        IntrinsicVar::Test => {
+                            self.stack.push_val(do_frame.test.into());
+                        }
+                        _ => {
+                            todo!()
+                        }
+                    },
                     StackAssembally::NewStackAsm(new) => {
                         let NewStackAsm {
                             number_of_variables,

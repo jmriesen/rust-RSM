@@ -1,6 +1,6 @@
 use ir::operators::{Binary, Unary};
 
-use crate::{macros::OpCodesForeign, runtime::LegacyEncoding};
+use crate::macros::OpCodesForeign;
 
 OpCodesForeign! {
     Unary {

@@ -18,7 +18,7 @@ impl CompiledRoutine {
     /// NOTE: Follows do calling convention so None -> start of the routine.
     pub fn tag(
         &self,
-        tag_name: Option<Ident>,
+        tag_name: Option<&Ident>,
     ) -> Option<(ProgramCounter<'_>, &Option<Vec<Ident>>)> {
         match tag_name {
             Some(tag) => {
@@ -72,6 +72,7 @@ pub mod test {
             .unwrap();
         dbg!(&commands);
         const LENGTH_OF_LINE_START: usize = 5;
-        compile_routine(commands).byte_code.get_raw()[LENGTH_OF_LINE_START..].to_vec()
+        panic!("no longer supported");
+        //compile_routine(commands).byte_code.get_raw()[LENGTH_OF_LINE_START..].to_vec()
     }
 }

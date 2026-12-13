@@ -137,7 +137,7 @@ fn can_be_passed_by_reference(var: &MVar<Path>) -> bool {
 
 impl<'a> Job<'a> {
     pub(crate) fn quit(
-        quit_codes: QuitCodes,
+        quit_codes: &QuitCodes,
         stack: &mut Stack,
         symbol_table: &mut SymbolTable,
         call_stack: &mut Vec<DoFrame<'a>>,
@@ -183,10 +183,10 @@ impl<'a> Job<'a> {
         symbol_table: &mut SymbolTable,
         call_stack: &mut Vec<DoFrame<'a>>,
         stack: &mut Stack,
-        call: ExtrinsicFunctionCall,
+        call: &ExtrinsicFunctionCall,
     ) -> Result<(), RuntimeError> {
         let (pc, parameters) = routine
-            .tag(call.tag)
+            .tag(call.tag.as_ref())
             .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
         let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
         push_do_frame(

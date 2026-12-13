@@ -6,9 +6,7 @@ use crate::{
     byte_code::{ByteCode, JumpOffset},
     expression::ExpressionContext,
     macros::{OpCode, OpCodes},
-    runtime::{
-        EndCommand, LegacyEncoding, NoOpCode, StackAssembally, program_counter::AssemblyDecoder,
-    },
+    runtime::{EndCommand, NoOpCode, StackAssembally},
     variable::VarContext,
 };
 
@@ -27,7 +25,7 @@ ForStart {
 }}
 OpCode! {ForEnd =178}
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ForMetaData {
     pub loop_body: JumpOffset,
     pub r#break: JumpOffset,
@@ -81,39 +79,17 @@ impl Compile for For {
             }
             ForKind::Infinite => {}
         }
-
-        ForMetaData {
+        bite_code.push_asm(StackAssembally::ForMetaData(ForMetaData {
             loop_body: JumpOffset(args_byte_code.len() as i16),
             r#break: JumpOffset(args_byte_code.len() as i16 + loop_body_byte_code.len() as i16),
             kind: match self.kind {
                 ForKind::Infinite => ForStart::ArgumentLess,
                 ForKind::VarLoop { .. } => ForStart::Arguments,
             },
-        }
-        .encode(bite_code);
+        }));
         bite_code.append(args_byte_code);
         bite_code.append(loop_body_byte_code);
 
         bite_code.push_asm(StackAssembally::NoOpCode(NoOpCode));
-    }
-}
-
-impl LegacyEncoding for ForMetaData {
-    fn decode(decoder: &mut AssemblyDecoder<'_>) -> Option<Self> {
-        let kind = ForStart::decode(decoder)?;
-        let loop_body =
-            LegacyEncoding::decode(decoder).expect("already verified we are in for set");
-        let r#break = LegacyEncoding::decode(decoder).expect("already verified we are in for set");
-
-        Some(ForMetaData {
-            loop_body,
-            r#break,
-            kind,
-        })
-    }
-    fn encode(&self, byte_code: &mut crate::ByteCode) {
-        self.kind.encode(byte_code);
-        self.loop_body.encode(byte_code);
-        self.r#break.encode(byte_code);
     }
 }

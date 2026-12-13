@@ -1,11 +1,8 @@
 use ir::commands::Quit;
 
 use crate::{
-    Compile,
-    byte_code::ByteCode,
-    expression::ExpressionContext,
-    macros::OpCodes,
-    runtime::{LegacyEncoding, StackAssembally},
+    Compile, byte_code::ByteCode, expression::ExpressionContext, macros::OpCodes,
+    runtime::StackAssembally,
 };
 
 OpCodes! {QuitCodes {
