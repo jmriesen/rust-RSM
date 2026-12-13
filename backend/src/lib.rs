@@ -63,7 +63,4 @@ where
 
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-pub use routine::test::test_compile_command;
-
 use crate::runtime::StackAssembally;

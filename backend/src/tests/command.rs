@@ -28,12 +28,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #[cfg(test)]
+
 mod test {
-    use rstest::rstest;
-
-    use crate::test_compile_command;
-    use ffi::parse::parse;
-
     /*
     #[test]
     fn multiple_commands() {

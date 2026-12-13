@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use crate::{ByteCode, Compile, macros::OpCode, runtime::StackAssembally};
 
 OpCode! {EndLine=0}
-OpCode! {LineNum=170}
 
 impl Compile for Line {
     type Context = u16;

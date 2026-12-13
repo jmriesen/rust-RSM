@@ -58,7 +58,8 @@ impl Compile for Variable {
 
         self.subscripts.compile(comp, &ExpressionContext::Eval);
 
-        let op_code = match &self.var_type {
+        /* Leaving here for reference this is how the old (C compatible encoding worked)
+            let op_code = match &self.var_type {
             E::Named {
                 globle_ident: None, ..
             } => VarCodes::Named,
@@ -82,8 +83,6 @@ impl Compile for Variable {
             E::NakedVariable => VarCodes::Naked,
             E::IndirectVariable { .. } => VarCodes::IndirectVariable,
         } as u8;
-
-        /*
                 let mut old_encoding = || {
                     let mut push_old = |value| {
                         comp.push_asm(StackAssembally::TEMP(TEMP(value)));

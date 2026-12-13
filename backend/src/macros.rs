@@ -30,31 +30,11 @@ macro_rules! StackAssembally{
     (
         $($instruction:ident,)*
 ) => {
+
 #[derive(Debug,serde::Deserialize, serde::Serialize,Clone)]
+/// A single stack machine instruction
 pub enum StackAssembally {
     $($instruction($instruction),)*
     }
-
-
-$(impl StackAssemblyTrait for $instruction{})*
-
-    /*
-    impl<'a> Iterator for ProgramCounter<'a> {
-            type Item = StackAssembally;
-            fn next(&mut self) -> Option<StackAssembally> {
-                if self.has_next(){
-                    None
-                }else{
-                    Some(
-                        //Starting with none so that everything follows the same pattern.
-                        None
-                        $(.or_else(|| self.try_decode().map(StackAssembally::$instruction)))*
-                            .expect("Provided source was invalid/corrupted")
-                    )
-                }
-            }
-        }
-    }
-*/
 }}
 pub(crate) use StackAssembally;

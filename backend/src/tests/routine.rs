@@ -53,6 +53,4 @@ mod test {
         assert_eq!(orignal, temp);
     }
     */
-
-    //$crate::eprintln!("[{}:{}:{}]", $crate::file!(), $crate::line!(), $crate::column!())
 }

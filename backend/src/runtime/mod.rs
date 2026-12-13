@@ -134,10 +134,7 @@ OpCode! {NoOpCode=179}
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
 pub struct TEMP(pub u8);
-#[cfg_attr(test, mutants::skip)]
 
-/// Marks something as a whole assembly instruction
-pub(crate) trait StackAssemblyTrait {}
 StackAssembally! {
     LoadVar,
     SetCodes,
@@ -168,7 +165,6 @@ StackAssembally! {
 
 impl<'a> Job<'a> {
     pub fn new(routine: &'a CompiledRoutine) -> Self {
-        dbg!(routine);
         let mut symbol_table = SymbolTable::default();
         symbol_table.push_new_frame();
         let mut job = Self {

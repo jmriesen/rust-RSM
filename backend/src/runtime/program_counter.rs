@@ -1,7 +1,7 @@
 use crate::{
     ByteCode,
     byte_code::{JumpOffset, Location},
-    runtime::{StackAssembally, StackAssemblyTrait},
+    runtime::StackAssembally,
 };
 
 /// Responsible for parsing assembly instruction.
@@ -46,24 +46,6 @@ impl<'a> ProgramCounter<'a> {
         }
     }
 
-    /*
-    /// Responsible for parsing **full** assembly instruction.
-    /// This is atomic it will decode a full instruction and update the program counter,
-    /// Or it will fail without modifying self's internal state.
-    pub(crate) fn try_decode<T: StackAssemblyTrait>(&mut self) -> Option<T> {
-        let mut decoder = AssemblyDecoder {
-            source: self.source,
-            program_counter: self.program_counter,
-        };
-        if let Some(value) = T::decode(&mut decoder) {
-            self.program_counter = decoder.program_counter;
-            Some(value)
-        } else {
-            None
-        }
-    }
-    */
-
     pub fn has_next(&self) -> bool {
         self.program_counter.0 == self.source.len()
     }
@@ -97,55 +79,3 @@ impl<'a> ProgramCounter<'a> {
         self.program_counter
     }
 }
-
-/*
-mod debug {
-    use crate::runtime::{StackAssembally, program_counter::ProgramCounter};
-    use std::ops::Range;
-
-    #[allow(unused)]
-    struct InstructionInfo<'a> {
-        byte_code_range: Range<usize>,
-        byte_code: &'a [u8],
-        stack_asm: StackAssembally,
-    }
-
-    struct InstructionDebugIter<'a>(ProgramCounter<'a>);
-
-    #[cfg_attr(test, mutants::skip)]
-    impl<'a> Iterator for InstructionDebugIter<'a> {
-        type Item = InstructionInfo<'a>;
-
-        fn next(&mut self) -> Option<Self::Item> {
-            let start = self.0.program_counter.0;
-            let asm = self.0.next()?;
-            let end = self.0.program_counter.0;
-
-            let byte_code_range = start..end;
-
-            Some(InstructionInfo {
-                byte_code: &self.0.source[byte_code_range.clone()],
-                byte_code_range,
-                stack_asm: asm,
-            })
-        }
-    }
-
-    impl<'a> std::fmt::Debug for ProgramCounter<'a> {
-        #[cfg_attr(test, mutants::skip)]
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("ByteCode")
-                .field("program_counter", &self.program_counter.0)
-                .field(
-                    "parsed",
-                    &InstructionDebugIter(self.clone())
-                        //Pulling out just what is useful for the current debugging
-                        //session.
-                        .map(|x| (x.byte_code_range, x.stack_asm))
-                        .collect::<Vec<_>>(),
-                )
-                .finish()
-        }
-    }
-}
-*/

@@ -30,9 +30,6 @@ OpCodes!(
         TagRoutine = 143,
     }
 );
-//                       Mask Bits 76543210
-const ARGUMENTS_MASK: u8 = /* */ 0b01111111;
-const RETURN_EXP_MASK: u8 = /**/ 0b10000000;
 
 impl Compile for ExtrinsicFunction {
     type Context = ExtrinsicFunctionContext;
