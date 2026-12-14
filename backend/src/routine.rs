@@ -18,7 +18,7 @@ impl CompiledRoutine {
     /// NOTE: Follows do calling convention so None -> start of the routine.
     pub fn tag(
         &self,
-        tag_name: Option<Ident>,
+        tag_name: Option<&Ident>,
     ) -> Option<(ProgramCounter<'_>, &Option<Vec<Ident>>)> {
         match tag_name {
             Some(tag) => {
@@ -57,21 +57,4 @@ pub fn compile_routine(routine: ir::Routine) -> CompiledRoutine {
         line.compile(&mut byte_code, &(i as u16));
     }
     CompiledRoutine { byte_code, tags }
-}
-#[cfg(test)]
-pub mod test {
-
-    use frontend::{parse_routine, print_errors};
-
-    use crate::compile_routine;
-    pub fn test_compile_command(source_code: &str) -> Vec<u8> {
-        //NOTE: POXES standard says that all lines end with a \n.
-        let source_code = format!(" {source_code}\n");
-        let commands = parse_routine(&source_code)
-            .inspect_err(|x| print_errors(x, &source_code))
-            .unwrap();
-        dbg!(&commands);
-        const LENGTH_OF_LINE_START: usize = 5;
-        compile_routine(commands).byte_code.get_raw()[LENGTH_OF_LINE_START..].to_vec()
-    }
 }

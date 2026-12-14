@@ -1,0 +1,11 @@
+---Routine entry:
+ ; NOTE indented since runtime is not yet implemented, but I still wanted to test the parser.
+ . w SomeString?.A
+ . w SomeString?1.3A
+ . w SomeString?.(8A,1(1N))
+ . w SomeString?.2A
+ . w SomeString?1.A
+ . w SomeString?@var
+ . w SomeString?1"var"
+ . w SomeString?1"quote "" literal"
+---Output:

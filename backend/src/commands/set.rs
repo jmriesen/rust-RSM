@@ -1,17 +1,13 @@
 use crate::{Compile, runtime::StackAssembally};
 use ir::commands::set::Set;
+use serde::{Deserialize, Serialize};
 
-use crate::{
-    byte_code::ByteCode, expression::ExpressionContext, macros::OpCodes, runtime::LegacyEncoding,
-    variable::VarContext,
-};
-
-OpCodes! {
-    SetCodes{
-        Var = 41,
-        //EXTRACT = 42,
-        //PIECE = 43 ,
-    }
+use crate::{byte_code::ByteCode, expression::ExpressionContext, variable::VarContext};
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum SetCodes {
+    Var,
+    //EXTRACT = 42,
+    //PIECE = 43 ,
 }
 
 impl Compile for Set {

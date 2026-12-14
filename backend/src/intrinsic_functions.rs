@@ -1,10 +1,9 @@
 use crate::{
     Compile,
-    byte_code::{ByteCode, EncoderExt, JumpOffset},
+    byte_code::{ByteCode, JumpOffset},
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
-    macros,
-    runtime::{LegacyEncoding, StackAssembally, TEMP},
+    runtime::{StackAssembally, TEMP},
     variable::VarContext,
 };
 use ir::{
@@ -15,52 +14,37 @@ use ir::{
 use serde::{Deserialize, Serialize};
 use value::Value;
 
-macros::OpCodes!(
-FunctionCodes {
-    Char = 102,
-    View = 135,
-    Ascii = 100,
-    Extract = 104,
-    Find = 107,
-    Fnumber = 109,
-    Justify = 113,
-    Length = 115,
-    Piece = 121,
-    Random = 128,
-    Reverse = 129,
-    Stack = 130,
-    Text = 132,
-    Translate = 133,
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum FunctionCodes {
+    Char,
+    View,
+    Ascii,
+    Extract,
+    Find,
+    Fnumber,
+    Justify,
+    Length,
+    Piece,
+    Random,
+    Reverse,
+    Stack,
+    Text,
+    Translate,
     //Var functions
-    QLength = 124,
-    QSubscript = 125,
-    Data = 103,
-    Get = 111,
-    Increment = 98,
-    Name = 117,
-    Order = 119,
-    Query = 126,
+    QLength,
+    QSubscript,
+    Data,
+    Get,
+    Increment,
+    Name,
+    Order,
+    Query,
 }
-);
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct FunctionAsm {
     pub code: FunctionCodes,
     pub num_optional_args: u8,
-}
-
-impl LegacyEncoding for FunctionAsm {
-    fn decode(decoder: &mut crate::runtime::program_counter::AssemblyDecoder<'_>) -> Option<Self> {
-        Some(Self {
-            code: LegacyEncoding::decode(decoder)?,
-            num_optional_args: decoder.consume_n::<1>()[0],
-        })
-    }
-
-    fn encode(&self, decoder: &mut crate::byte_code::ByteCode) {
-        self.code.encode(decoder);
-        decoder.push_raw(self.num_optional_args)
-    }
 }
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED, OPTIONAL> {
