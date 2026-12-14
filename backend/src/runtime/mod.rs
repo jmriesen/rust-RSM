@@ -147,6 +147,8 @@ pub struct NoOpCode;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
+/// Placeholder instruction.
+/// Used to hold instructions that have not yet been implemented
 pub struct TEMP(pub u8);
 
 macro_rules! StackAssembally{
@@ -328,7 +330,7 @@ impl<'a> Job<'a> {
                         }
                     },
                     StackAssembally::TEMP { .. } => {
-                        panic!("Temp was invoked")
+                        panic!("Tried to run unknown stack command")
                     }
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
