@@ -54,7 +54,7 @@ impl<'a> Job<'a> {
         current_location: Location,
         for_stack: &mut Vec<ForFrame>,
         stack: &mut Stack,
-        for_meta_data: &ForMetaData,
+        for_meta_data: ForMetaData,
     ) {
         let ForMetaData {
             loop_body,
@@ -71,8 +71,8 @@ impl<'a> Job<'a> {
         };
 
         let new_frame = ForFrame {
-            loop_body: current_location + *loop_body,
-            r#break: current_location + *r#break,
+            loop_body: current_location + loop_body,
+            r#break: current_location + r#break,
             args_frame: args,
         };
 
@@ -81,7 +81,7 @@ impl<'a> Job<'a> {
 
     pub(crate) fn initialize_for_range(
         for_stack: &mut Vec<ForFrame>,
-        r#type: &ForParameterType,
+        r#type: ForParameterType,
         symbol_table: &mut SymbolTable,
         stack: &mut Stack,
         pc: &mut ProgramCounter<'_>,

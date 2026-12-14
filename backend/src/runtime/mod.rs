@@ -251,7 +251,7 @@ impl<'a> Job<'a> {
                             &mut self.symbol_table,
                             &mut self.call_stack,
                             &mut self.stack,
-                            &call,
+                            call,
                         ) {
                             Ok(()) => (),
                             Err(runtime_error) => self.error = Some(runtime_error),
@@ -262,13 +262,13 @@ impl<'a> Job<'a> {
                             do_frame.pc.current_location(),
                             &mut do_frame.for_stack,
                             &mut self.stack,
-                            &meta_data,
+                            meta_data,
                         );
                     }
                     StackAssembally::ForParameterType(r#type) => {
                         Self::initialize_for_range(
                             &mut do_frame.for_stack,
-                            &r#type,
+                            r#type,
                             &mut self.symbol_table,
                             &mut self.stack,
                             &mut do_frame.pc,
@@ -338,7 +338,7 @@ impl<'a> Job<'a> {
                     }
                     StackAssembally::QuitCodes(quit_codes) => {
                         let result = Self::quit(
-                            &quit_codes,
+                            quit_codes,
                             &mut self.stack,
                             &mut self.symbol_table,
                             &mut self.call_stack,
