@@ -20,10 +20,6 @@ impl<'a> ProgramCounter<'a> {
         }
     }
 
-    pub fn has_next(&self) -> bool {
-        self.program_counter.0 == self.source.len()
-    }
-
     pub fn jump(&mut self, location: Location) {
         self.program_counter = location
     }

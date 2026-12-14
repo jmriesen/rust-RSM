@@ -64,8 +64,3 @@ impl ByteCode {
         self.0.extend(other.0);
     }
 }
-
-pub trait EncoderExt {
-    fn push_raw(&mut self, bite_code: u8);
-    fn extend(&mut self, iter: impl IntoIterator<Item = u8>);
-}
