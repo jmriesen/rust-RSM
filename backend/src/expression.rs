@@ -22,9 +22,9 @@ impl Compile for Expression {
         use StackAssembally as Asm;
         match self {
             E::Number(num) => comp.push_asm(Asm::Value(num.inner.0.clone().into())),
-            E::String(value) => comp.push_asm(Asm::Value(value.inner.0.clone())),
+            E::String(value) => comp.push_asm(&value.inner.0),
             E::Variable(var) => var.compile(comp, &VarContext::Eval),
-            E::IntrinsicVar(var) => comp.push_asm(StackAssembally::IntrinsicVar(*var)),
+            E::IntrinsicVar(var) => comp.push_asm(var),
             E::InderectExpression(exp) => {
                 exp.compile(comp, &ExpressionContext::Eval);
                 comp.push_asm(Asm::TEMP(TEMP(*context as u8)));

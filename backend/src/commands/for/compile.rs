@@ -5,7 +5,7 @@ use crate::{
     Compile,
     byte_code::{ByteCode, JumpOffset},
     expression::ExpressionContext,
-    runtime::{EndCommand, NoOpCode, StackAssembally},
+    runtime::{EndCommand, NoOpCode},
     variable::VarContext,
 };
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
@@ -40,9 +40,9 @@ impl Compile for For {
         let mut loop_body_byte_code = ByteCode::new();
         self.commands.compile(&mut loop_body_byte_code, &());
         //Inserting an extra `EndCommand` command (probably not needed)
-        loop_body_byte_code.push_asm(StackAssembally::EndCommand(EndCommand));
+        loop_body_byte_code.push_asm(EndCommand);
         //Insert end off loop logic
-        loop_body_byte_code.push_asm(StackAssembally::ForEnd(ForEnd));
+        loop_body_byte_code.push_asm(ForEnd);
 
         // Arguments
         let mut args_byte_code = ByteCode::new();
@@ -66,28 +66,26 @@ impl Compile for For {
                         }
                     }
 
-                    args_byte_code.push_asm(StackAssembally::ForParameterType(
-                        match range.increment_end {
-                            None => ForParameterType::Value,
-                            Some((_, None)) => ForParameterType::Unbounded,
-                            Some((_, Some(_))) => ForParameterType::Bounded,
-                        },
-                    ));
+                    args_byte_code.push_asm(match range.increment_end {
+                        None => ForParameterType::Value,
+                        Some((_, None)) => ForParameterType::Unbounded,
+                        Some((_, Some(_))) => ForParameterType::Bounded,
+                    });
                 }
             }
             ForKind::Infinite => {}
         }
-        bite_code.push_asm(StackAssembally::ForMetaData(ForMetaData {
+        bite_code.push_asm(ForMetaData {
             loop_body: JumpOffset(args_byte_code.len() as i16),
             r#break: JumpOffset(args_byte_code.len() as i16 + loop_body_byte_code.len() as i16),
             kind: match self.kind {
                 ForKind::Infinite => ForStart::ArgumentLess,
                 ForKind::VarLoop { .. } => ForStart::Arguments,
             },
-        }));
+        });
         bite_code.append(args_byte_code);
         bite_code.append(loop_body_byte_code);
 
-        bite_code.push_asm(StackAssembally::NoOpCode(NoOpCode));
+        bite_code.push_asm(NoOpCode);
     }
 }

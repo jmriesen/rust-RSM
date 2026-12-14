@@ -142,8 +142,23 @@ macro_rules! StackAssembally{
 /// A single stack machine instruction
 pub enum StackAssembally {
     $($instruction($instruction),)*
-    }
+}
+    $(
+    impl From<$instruction> for StackAssembally {
+        fn from(value: $instruction) -> Self {
+            Self::$instruction(value)
+        }
+        }
+    )*
+    $(
+    impl From<&$instruction> for StackAssembally {
+        fn from(value: &$instruction) -> Self {
+            Self::$instruction(value.clone())
+        }
+        }
+    )*
 }}
+
 StackAssembally! {
     LoadVar,
     SetCodes,
