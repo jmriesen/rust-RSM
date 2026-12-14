@@ -1,0 +1,9 @@
+---Routine entry:
+ w !,"Some string"
+ w !,"Some numbers89097"
+ w !,"string with quote""quote"" some text"
+---Output:
+
+Some string
+Some numbers89097
+string with quote"quote" some text

@@ -1,13 +1,11 @@
 use crate::{
-    Compile,
-    byte_code::ByteCode,
-    extrinsic_function::ExtrinsicFunctionContext,
-    macros::OpCode,
-    runtime::{LegacyEncoding, StackAssembally},
+    Compile, byte_code::ByteCode, extrinsic_function::ExtrinsicFunctionContext,
+    runtime::StackAssembally,
 };
 use ir::commands::r#do::Do;
-
-OpCode! {DoArgLess=145}
+use serde::{Deserialize, Serialize};
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct DoArgLess;
 impl Compile for Do {
     type Context = ();
     fn compile(&self, bite_code: &mut ByteCode, _: &()) {

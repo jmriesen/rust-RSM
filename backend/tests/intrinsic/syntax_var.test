@@ -1,0 +1,37 @@
+---Routine entry:
+ ; NOTE indented since runtime is not yet implemented, but I still wanted to test the parser.
+ . w $D
+ . w $device
+ . w $EC
+ . w $ecode
+ . w $ES
+ . w $estack
+ . w $ET
+ . w etrap
+ . w $H
+ . w $horolog
+ . w $I
+ . w $io
+ . w $J
+ . w $job
+ . w $K
+ . w $key
+ . w $P
+ . w $principal
+ . w $Q
+ . w $quit
+ . w $R
+ . w $reference
+ . w $S
+ . w $storage
+ . w $ST
+ . w $stack
+ . w $SY
+ . w $system
+ . w $T
+ . w $test
+ . w $X
+ . w $Y
+ . w $C(temp)
+ .w $J(temp,temp2)
+---Output:

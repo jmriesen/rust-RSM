@@ -1,17 +1,14 @@
 use ir::commands::Quit;
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    Compile,
-    byte_code::ByteCode,
-    expression::ExpressionContext,
-    macros::OpCodes,
-    runtime::{LegacyEncoding, StackAssembally},
+    Compile, byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
 };
-
-OpCodes! {QuitCodes {
-    WithoutArg = 157,
-    WithArg = 158,
-}}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum QuitCodes {
+    WithoutArg,
+    WithArg,
+}
 impl Compile for Quit {
     type Context = ();
     fn compile(&self, byte_code: &mut ByteCode, _: &()) {

@@ -5,18 +5,14 @@ pub mod byte_code;
 pub mod commands;
 mod conditional_jumps;
 pub mod expression;
-pub mod external_calls;
 pub mod extrinsic_function;
 pub mod intrinsic_functions;
-pub mod intrinsic_var;
 mod line_info;
-mod macros;
 pub mod operators;
 mod routine;
 pub use routine::compile_routine;
 pub mod runtime;
 pub mod value;
-pub mod var_u;
 pub mod variable;
 
 /// Transforms the given Type into stack assembly and appends it to the given ByteCode
@@ -60,10 +56,5 @@ where
         self.inner.compile(bite_code, context)
     }
 }
-
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-pub use routine::test::test_compile_command;
 
 use crate::runtime::StackAssembally;

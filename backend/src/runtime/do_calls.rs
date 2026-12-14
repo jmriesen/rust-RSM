@@ -186,7 +186,7 @@ impl<'a> Job<'a> {
         call: ExtrinsicFunctionCall,
     ) -> Result<(), RuntimeError> {
         let (pc, parameters) = routine
-            .tag(call.tag)
+            .tag(call.tag.as_ref())
             .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
         let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
         push_do_frame(

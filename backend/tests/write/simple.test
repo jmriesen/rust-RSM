@@ -1,0 +1,12 @@
+---Routine entry:
+ w 90
+ w !
+ ; The following are intended so they are parsed but not yet run.
+ ; I have not gotten around to implementing the runtime function but still want to check that parsing works.
+ . w #
+ . w ?9
+ . w ?@temp
+ . w 1,#,!,?@temp
+---Output:
+90
+

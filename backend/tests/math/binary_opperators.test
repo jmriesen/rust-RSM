@@ -1,0 +1,30 @@
+---Routine entry:
+ w "Add"
+ w !,1+1
+ w !,"Subtract"
+ w !,1-1
+ w !,"Equality"
+ w !,1=1
+ w !,1=0
+ w !,1="1" ; Do to automatic type conversion this is in fact true.
+ w !,"1"=1 ; Do to automatic type conversion this is in fact true.
+ w !,1="0"
+ w !,"foo"="foo"
+ w !,"foo"="bar"
+ w !,"Divide"
+ . w !,9\2
+
+---Output:
+Add
+2
+Subtract
+0
+Equality
+1
+0
+1
+1
+0
+1
+0
+Divide

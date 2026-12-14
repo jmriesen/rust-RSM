@@ -1,4 +1,6 @@
-#[derive(Clone, Debug, PartialEq, Eq, derive_visitor::Drive)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, derive_visitor::Drive, serde::Serialize, serde::Deserialize, Copy,
+)]
 pub enum IntrinsicVar {
     Device,
     Ecode,
