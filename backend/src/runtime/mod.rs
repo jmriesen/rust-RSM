@@ -13,7 +13,6 @@ use crate::{
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
     intrinsic_functions::FunctionCodes,
     line_info::{EndLine, StartLine},
-    macros::StackAssembally,
     operators::{BinaryApply, UnaryApply},
     routine::CompiledRoutine,
     runtime::{
@@ -125,16 +124,27 @@ pub struct Job<'a> {
     routine: &'a CompiledRoutine,
 }
 
-use crate::macros::OpCode;
 //TODO: Consider if there should be a better abstraction for intrinsic variables.
-OpCode! {Test=94}
-OpCode! {EndCommand=4}
-OpCode! {NoOpCode=179}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct EndCommand;
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct NoOpCode;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
 pub struct TEMP(pub u8);
 
+macro_rules! StackAssembally{
+    (
+        $($instruction:ident,)*
+) => {
+
+#[derive(Debug,serde::Deserialize, serde::Serialize,Clone)]
+/// A single stack machine instruction
+pub enum StackAssembally {
+    $($instruction($instruction),)*
+    }
+}}
 StackAssembally! {
     LoadVar,
     SetCodes,

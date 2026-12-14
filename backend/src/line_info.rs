@@ -1,9 +1,10 @@
 use ir::Line;
 use serde::{Deserialize, Serialize};
 
-use crate::{ByteCode, Compile, macros::OpCode, runtime::StackAssembally};
+use crate::{ByteCode, Compile, runtime::StackAssembally};
 
-OpCode! {EndLine=0}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct EndLine;
 
 impl Compile for Line {
     type Context = u16;

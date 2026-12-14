@@ -1,11 +1,6 @@
-use crate::{Compile, byte_code::ByteCode, macros::OpCodesForeign, variable::VarContext};
+use crate::{Compile, byte_code::ByteCode, variable::VarContext};
 use ir::commands::{New, NewKind};
 use serde::{Deserialize, Serialize};
-
-OpCodesForeign!(NewKind{
-    Inclusive => 164,
-    Exclusive => 165,
-});
 
 impl Compile for New {
     type Context = ();

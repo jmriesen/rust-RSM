@@ -7,29 +7,28 @@ use symbol_table::Ident;
 
 use super::Compile;
 use crate::{
-    byte_code::ByteCode, expression::ExpressionContext, macros::OpCodes, runtime::StackAssembally,
+    byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
     variable::VarContext,
 };
+
 #[derive(Clone, Copy)]
 pub enum ExtrinsicFunctionContext {
-    Eval = 0b10000001,
-    Do = 0,
+    Eval,
+    Do,
 }
 
-OpCodes! {
-    ArgmentCodes {
-        VarUndefined = 169,
-        ByRef = 168,
-}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum ArgmentCodes {
+    VarUndefined,
+    ByRef,
 }
 
-OpCodes!(
-    CallCode {
-        Tag = 141,
-        Routine = 142,
-        TagRoutine = 143,
-    }
-);
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum CallCode {
+    Tag,
+    Routine,
+    TagRoutine,
+}
 
 impl Compile for ExtrinsicFunction {
     type Context = ExtrinsicFunctionContext;

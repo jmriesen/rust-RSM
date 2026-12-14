@@ -5,25 +5,23 @@ use crate::{
     Compile,
     byte_code::{ByteCode, JumpOffset},
     expression::ExpressionContext,
-    macros::{OpCode, OpCodes},
     runtime::{EndCommand, NoOpCode, StackAssembally},
     variable::VarContext,
 };
-
-OpCodes! {
-ForParameterType {
-    Value = 174,
-    Unbounded = 175,
-    Bounded = 176,
-}}
-
-OpCodes! {
-ForStart {
-    ArgumentLess= 173,
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum ForParameterType {
+    Value,
+    Unbounded,
+    Bounded,
+}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum ForStart {
+    ArgumentLess,
     // NOTE: Same as VarContext::For IMPORTANT
-    Arguments = 177,
-}}
-OpCode! {ForEnd =178}
+    Arguments,
+}
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub struct ForEnd;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ForMetaData {

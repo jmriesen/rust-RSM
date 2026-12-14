@@ -1,13 +1,12 @@
 use ir::commands::r#if::If;
+use serde::{Deserialize, Serialize};
 
-use crate::{Compile, expression::ExpressionContext, macros::OpCodes, runtime::StackAssembally};
-
-OpCodes! {
-    IfElse {
-        IfNoArgs= 6,
-        If = 7,
-        Else= 9,
-    }
+use crate::{Compile, expression::ExpressionContext, runtime::StackAssembally};
+#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+pub enum IfElse {
+    IfNoArgs = 6,
+    If = 7,
+    Else = 9,
 }
 
 impl Compile for If {

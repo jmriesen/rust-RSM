@@ -1,16 +1,16 @@
 use ir::{Expression, commands::Write};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    Compile, byte_code::ByteCode, expression::ExpressionContext, macros::OpCodes,
-    runtime::StackAssembally,
+    Compile, byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
 };
-
-OpCodes! {WriteCodes {
-    Bang = 53,
-    Clear = 54,
-    Tab = 55,
-    Expression = 56,
-}}
+#[derive(Clone, Copy, Deserialize, Serialize, Debug)]
+pub enum WriteCodes {
+    Bang,
+    Clear,
+    Tab,
+    Expression,
+}
 impl Compile for Write {
     type Context = ();
     fn compile(&self, comp: &mut ByteCode, _: &()) {

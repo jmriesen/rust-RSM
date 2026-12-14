@@ -3,7 +3,6 @@ use crate::{
     byte_code::{ByteCode, JumpOffset},
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
-    macros,
     runtime::{StackAssembally, TEMP},
     variable::VarContext,
 };
@@ -12,35 +11,35 @@ use ir::{
     expression::NumberLiteral,
     intrinsic_functions::{Function, SelectTerm, VarFunction},
 };
+use serde::{Deserialize, Serialize};
 use value::Value;
 
-macros::OpCodes!(
-FunctionCodes {
-    Char = 102,
-    View = 135,
-    Ascii = 100,
-    Extract = 104,
-    Find = 107,
-    Fnumber = 109,
-    Justify = 113,
-    Length = 115,
-    Piece = 121,
-    Random = 128,
-    Reverse = 129,
-    Stack = 130,
-    Text = 132,
-    Translate = 133,
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum FunctionCodes {
+    Char,
+    View,
+    Ascii,
+    Extract,
+    Find,
+    Fnumber,
+    Justify,
+    Length,
+    Piece,
+    Random,
+    Reverse,
+    Stack,
+    Text,
+    Translate,
     //Var functions
-    QLength = 124,
-    QSubscript = 125,
-    Data = 103,
-    Get = 111,
-    Increment = 98,
-    Name = 117,
-    Order = 119,
-    Query = 126,
+    QLength,
+    QSubscript,
+    Data,
+    Get,
+    Increment,
+    Name,
+    Order,
+    Query,
 }
-);
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED, OPTIONAL> {
     type Context = FunctionCodes;

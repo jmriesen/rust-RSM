@@ -1,14 +1,7 @@
 use ir::commands::kill::{Kill, KillType};
 use serde::{Deserialize, Serialize};
 
-use crate::{Compile, macros::OpCodesForeign, variable::VarContext};
-
-OpCodesForeign! {
-    KillType{
-        Inclusive => 166,
-        Exclusive => 167,
-    }
-}
+use crate::{Compile, variable::VarContext};
 
 impl Compile for Kill {
     type Context = ();
