@@ -52,13 +52,9 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
     fn compile(&self, comp: &mut ByteCode, kind: &FunctionCodes) {
         let required_args = self.required.iter();
         let optional_args = self.optional.iter().filter_map(|x| x.as_ref());
-        dbg!(&required_args);
-        dbg!(&optional_args);
         for arg in required_args.chain(optional_args.clone()) {
-            dbg!(arg);
             arg.compile(comp, &ExpressionContext::Eval);
         }
-        dbg!(&comp);
         comp.push_asm(kind);
     }
 }
