@@ -124,7 +124,6 @@ pub struct Job<'a> {
     routine: &'a CompiledRoutine,
 }
 
-//TODO: Consider if there should be a better abstraction for intrinsic variables.
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub struct EndCommand;
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
