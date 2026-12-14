@@ -6,32 +6,6 @@ use crate::{
 
 /// Responsible for parsing assembly instruction.
 /// This **is allowed** to decode partial instructions.
-pub struct AssemblyDecoder<'a> {
-    source: &'a [u8],
-    program_counter: Location,
-}
-impl<'a> AssemblyDecoder<'a> {
-    pub fn consume(&mut self, bytes: usize) -> &'a [u8] {
-        let start = self.program_counter.0;
-        self.program_counter.0 += bytes;
-        let end = self.program_counter.0;
-        let content = &self.source[start..end];
-        assert!(
-            content.len() == bytes,
-            "There should be enough bytes remaining if the code was compile/decode properly"
-        );
-        content
-    }
-    pub fn consume_n<const BYTES: usize>(&mut self) -> [u8; BYTES] {
-        self.consume(BYTES)
-            .try_into()
-            .expect("len is already checked in consume")
-    }
-    pub fn current_location(&self) -> Location {
-        self.program_counter
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct ProgramCounter<'a> {
     source: &'a [StackAssembally],
