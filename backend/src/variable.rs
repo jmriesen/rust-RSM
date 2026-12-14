@@ -5,6 +5,7 @@ use ir::{
 };
 use serde::{Deserialize, Serialize};
 use symbol_table::Ident;
+use value::Value;
 
 #[derive(Clone, Copy)]
 pub enum VarContext {
@@ -58,8 +59,7 @@ impl Compile for Variable {
 
         self.subscripts.compile(comp, &ExpressionContext::Eval);
 
-        /* Leaving here for reference this is how the old (C compatible encoding worked)
-            let op_code = match &self.var_type {
+        let op_code = match &self.var_type {
             E::Named {
                 globle_ident: None, ..
             } => VarCodes::Named,
@@ -83,32 +83,29 @@ impl Compile for Variable {
             E::NakedVariable => VarCodes::Naked,
             E::IndirectVariable { .. } => VarCodes::IndirectVariable,
         } as u8;
-                let mut old_encoding = || {
-                    let mut push_old = |value| {
-                        comp.push_asm(StackAssembally::TEMP(TEMP(value)));
-                    };
-                    //TOOD: remove branch eventually
-                    push_old(*context as u8);
-                    //Use a slightly more compact format if all we have to worry about is subscripts
-                    if matches!(
-                        self.var_type,
-                        E::Named {
-                            globle_ident: None | Some(GlobleIdent { user_class: None }),
-                            ..
-                        }
-                    ) {
-                        push_old(op_code + self.subscripts.len() as u8);
-                    } else {
-                        push_old(op_code);
-                        push_old(self.subscripts.len() as u8);
-                    }
-                    if let E::Named { name, .. } = &self.var_type {
-                        symbol_table::Ident::try_from(name.0.as_str())
-                            .unwrap()
-                            .encode(comp);
-                    };
-                };
-        */
+        let mut old_encoding = || {
+            let mut push_old = |value| {
+                comp.push_asm(StackAssembally::TEMP(TEMP(value)));
+            };
+            //TOOD: remove branch eventually
+            push_old(*context as u8);
+            //Use a slightly more compact format if all we have to worry about is subscripts
+            if matches!(
+                self.var_type,
+                E::Named {
+                    globle_ident: None | Some(GlobleIdent { user_class: None }),
+                    ..
+                }
+            ) {
+                push_old(op_code + self.subscripts.len() as u8);
+            } else {
+                push_old(op_code);
+                push_old(self.subscripts.len() as u8);
+            }
+            if let E::Named { name, .. } = &self.var_type {
+                comp.push_asm(Value::new(name.0.clone().into_bytes()));
+            };
+        };
         if let VariableType::Named {
             name,
             globle_ident: None,
@@ -124,14 +121,10 @@ impl Compile for Variable {
             match context {
                 VarContext::Eval => comp.push_asm(StackAssembally::LoadVar(LoadVar { var })),
                 VarContext::Build => comp.push_asm(StackAssembally::PushVar(PushVar { var })),
-                _ => {
-                    eprintln!("No longer supported");
-                    //old_encoding(),
-                }
+                _ => old_encoding(),
             }
         } else {
-            eprintln!("No longer supported");
-            //old_encoding()
+            old_encoding()
         }
     }
 }
