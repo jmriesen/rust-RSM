@@ -15,8 +15,14 @@ use serde::{Deserialize, Serialize};
 use value::Value;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum Kind1Optional {
+    Default,
+    One,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum FunctionCodes {
-    Char,
+    Char(u8),
     View,
     Ascii,
     Extract,
@@ -37,14 +43,8 @@ pub enum FunctionCodes {
     Get,
     Increment,
     Name,
-    Order,
+    Order(Kind1Optional),
     Query,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct FunctionAsm {
-    pub code: FunctionCodes,
-    pub num_optional_args: u8,
 }
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED, OPTIONAL> {
@@ -52,13 +52,14 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
     fn compile(&self, comp: &mut ByteCode, kind: &FunctionCodes) {
         let required_args = self.required.iter();
         let optional_args = self.optional.iter().filter_map(|x| x.as_ref());
+        dbg!(&required_args);
+        dbg!(&optional_args);
         for arg in required_args.chain(optional_args.clone()) {
+            dbg!(arg);
             arg.compile(comp, &ExpressionContext::Eval);
         }
-        comp.push_asm(StackAssembally::FunctionAsm(FunctionAsm {
-            code: *kind,
-            num_optional_args: optional_args.count() as u8,
-        }));
+        dbg!(&comp);
+        comp.push_asm(kind);
     }
 }
 
@@ -120,8 +121,11 @@ impl Compile for IntrinsicFunction {
                     for arg in args {
                         arg.compile(comp, &ExpressionContext::Eval);
                     }
-                    comp.push_asm(StackAssembally::TEMP(TEMP(FunctionCodes::Char as u8)));
-                    comp.push_asm(StackAssembally::TEMP(TEMP(args.len() as u8)));
+                    comp.push_asm(FunctionCodes::Char(
+                        args.len()
+                            .try_into()
+                            .expect("max arguments should be <u8::max"),
+                    ));
                 }
             }
             IntrinsicFunction::View(function) => function.compile(comp, &(FunctionCodes::View)),
@@ -165,9 +169,25 @@ impl Compile for IntrinsicFunction {
             IntrinsicFunction::Name(function) => {
                 function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Name))
             }
-            IntrinsicFunction::Order(function) => {
-                function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Order))
-            }
+            IntrinsicFunction::Order(function) => function.compile(
+                comp,
+                &(
+                    VarContext::BuildNullable,
+                    FunctionCodes::Order(
+                        match function
+                            .function
+                            .optional
+                            .iter()
+                            .filter(|x| x.is_some())
+                            .count()
+                        {
+                            0 => Kind1Optional::Default,
+                            1 => Kind1Optional::One,
+                            _ => unreachable!(),
+                        },
+                    ),
+                ),
+            ),
             IntrinsicFunction::Query(function) => {
                 function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Query))
             }
