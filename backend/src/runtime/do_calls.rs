@@ -9,8 +9,8 @@ use crate::{
     extrinsic_function::ExtrinsicFunctionCall,
     routine::CompiledRoutine,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, RuntimeError, Stack, StackValue,
-        program_counter::ProgramCounter,
+        DoFrame, Job, MAX_DO_FRAMES, RuntimeError, StackValue, program_counter::ProgramCounter,
+        stack::Stack,
     },
 };
 
@@ -36,7 +36,7 @@ pub enum DoFrameKind {
 fn build_arguments(
     number_of_arguments_passed: u8,
     parameters: &Option<Vec<Ident>>,
-    stack: &mut super::Stack,
+    stack: &mut super::stack::Stack,
 ) -> Result<Vec<(Ident, StackValue)>, RuntimeError> {
     let parameter_list_defined = parameters.is_some();
 

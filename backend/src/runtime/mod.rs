@@ -83,55 +83,14 @@ enum StackValue {
     Bound(MVar<PathBound>),
     VarUndefined,
 }
-#[derive(Debug, PartialEq)]
-pub struct Stack(Vec<StackValue>);
-impl Stack {
-    pub fn push_val(&mut self, value: value::Value) {
-        self.0.push(StackValue::Value(value))
-    }
-
-    pub fn push_var(&mut self, value: MVar<Path>) {
-        self.0.push(StackValue::Var(value))
-    }
-    pub fn push_bound(&mut self, bound: MVar<PathBound>) {
-        self.0.push(StackValue::Bound(bound))
-    }
-    #[track_caller]
-    pub fn pop_val(&mut self) -> value::Value {
-        match self.0.pop() {
-            Some(StackValue::Value(value)) => value,
-            Some(_) => panic!("Top of stack was not a mumps value"),
-            None => panic!("Tried to pop empty Stack"),
-        }
-    }
-    #[track_caller]
-    pub fn pop_var(&mut self) -> MVar<Path> {
-        match self.0.pop() {
-            Some(StackValue::Var(value)) => value,
-            Some(_) => panic!("Top of stack was not a mumps var"),
-            None => panic!("Tried to pop empty Stack"),
-        }
-    }
-    #[track_caller]
-    pub fn pop_bound(&mut self) -> MVar<PathBound> {
-        match self.0.pop() {
-            Some(StackValue::Bound(value)) => value,
-            Some(_) => panic!("Top of stack was not a mumps var bound"),
-            None => panic!("Tried to pop empty Stack"),
-        }
-    }
-
-    #[track_caller]
-    fn pop(&mut self) -> StackValue {
-        self.0.pop().expect("Tried to pop empty Stack")
-    }
-}
+mod stack;
+pub use stack::Stack;
 
 pub struct Job<'a> {
     //TODO: Replace with a proper output device later.
     pub buffer: String,
     /// Stack of values
-    stack: Stack,
+    stack: stack::Stack,
     symbol_table: SymbolTable,
     /// Do Stack
     call_stack: Vec<DoFrame<'a>>,
@@ -212,7 +171,7 @@ impl<'a> Job<'a> {
         symbol_table.push_new_frame();
         let mut job = Self {
             buffer: String::new(),
-            stack: Stack(vec![]),
+            stack: stack::Stack::new(),
             symbol_table,
             error: None,
             call_stack: vec![],
@@ -410,8 +369,7 @@ impl<'a> Job<'a> {
 
                         let vars = self
                             .stack
-                            .0
-                            .drain((self.stack.0.len() - number_of_variables as usize)..)
+                            .drain(number_of_variables as usize)
                             .map(|x| match x {
                                 StackValue::Var(mvar) => mvar,
                                 _ => {
@@ -452,7 +410,7 @@ impl<'a> Job<'a> {
                     StackAssembally::ArgmentCodes(argment_codes) => {
                         match argment_codes {
                             ArgmentCodes::VarUndefined => {
-                                self.stack.0.push(StackValue::VarUndefined)
+                                self.stack.push_var_undefined();
                             }
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
@@ -484,7 +442,10 @@ impl<'a> Job<'a> {
         }
     }
 
-    pub fn build_var<K: PathType>(r_values: &mut Stack, var: BuildVarInstructions) -> MVar<K> {
+    pub fn build_var<K: PathType>(
+        r_values: &mut stack::Stack,
+        var: BuildVarInstructions,
+    ) -> MVar<K> {
         let mut subscripts = vec![];
         for _ in 0..var.subscripts {
             subscripts.push(r_values.pop_val());
@@ -501,7 +462,10 @@ mod test {
         path::PathBuf,
     };
 
-    use crate::{compile_routine, runtime::Job};
+    use crate::{
+        compile_routine,
+        runtime::{Job, stack},
+    };
     use frontend::{
         parser::{Parser, test_file},
         print_errors,
@@ -518,7 +482,7 @@ mod test {
         job.run();
         assert_eq!(job.buffer, test_file.output);
         // All values must be used if they were added
-        assert_eq!(job.stack.0, vec![]);
+        assert_eq!(job.stack, stack::Stack::new());
         // We should exit all the do stacks
         assert!(job.call_stack.is_empty());
 
