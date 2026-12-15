@@ -1071,6 +1071,7 @@ dependencies = [
  "ir",
  "pastey",
  "serde_json",
+ "symbol_table",
  "tokio",
  "tower-lsp",
 ]

@@ -6,6 +6,6 @@ use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|source_code: &str| {
     if let Ok(commands) = parse_routine(source_code) {
-        compile_routine(commands);
+        compile_routine(&commands);
     }
 });

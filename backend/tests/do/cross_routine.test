@@ -1,0 +1,12 @@
+---Routine entry:
+ w "Hello from entry",!
+ d TagA^Foo()
+ w "By from entry"
+---Routine Foo:
+TagA
+ w "Hello from Foo",!
+ q 
+---Output:
+Hello from entry
+Hello from Foo
+By from entry

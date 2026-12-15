@@ -1,0 +1,7 @@
+---Routine entry:
+ d TagA^Foo()
+---Routine Bar:
+TagA
+ q 
+---RuntimeError:
+Invalid line reference (line not found)

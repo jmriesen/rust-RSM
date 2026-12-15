@@ -2,7 +2,7 @@ use derive_visitor::Event;
 
 use super::Expression;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Hash, Clone, Debug, PartialEq, Eq)]
 pub struct Ident(pub String);
 
 impl derive_visitor::Drive for Ident {

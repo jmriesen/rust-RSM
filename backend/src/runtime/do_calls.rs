@@ -1,4 +1,7 @@
-use std::iter::{from_fn, repeat_n};
+use std::{
+    collections::HashMap,
+    iter::{from_fn, repeat_n},
+};
 
 use symbol_table::{Ident, MVar, SymbolTable, key::Path};
 use thiserror::Error;
@@ -9,8 +12,8 @@ use crate::{
     extrinsic_function::ExtrinsicFunctionCall,
     routine::CompiledRoutine,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, RuntimeError, Stack, StackValue,
-        program_counter::ProgramCounter,
+        DoFrame, Job, MAX_DO_FRAMES, RuntimeError, StackValue, program_counter::ProgramCounter,
+        stack::Stack,
     },
 };
 
@@ -36,7 +39,7 @@ pub enum DoFrameKind {
 fn build_arguments(
     number_of_arguments_passed: u8,
     parameters: &Option<Vec<Ident>>,
-    stack: &mut super::Stack,
+    stack: &mut super::stack::Stack,
 ) -> Result<Vec<(Ident, StackValue)>, RuntimeError> {
     let parameter_list_defined = parameters.is_some();
 
@@ -72,6 +75,7 @@ fn build_arguments(
 }
 
 pub fn push_do_frame<'a>(
+    routine: &'a CompiledRoutine,
     symbol_table: &mut SymbolTable,
     stack: &mut Vec<DoFrame<'a>>,
     pc: ProgramCounter<'a>,
@@ -88,6 +92,7 @@ pub fn push_do_frame<'a>(
     } else {
         symbol_table.push_new_frame();
         stack.push(DoFrame {
+            routine,
             pc,
             for_stack: vec![],
             test: stack.last().is_some_and(|x| x.test),
@@ -182,17 +187,26 @@ impl<'a> Job<'a> {
     }
 
     pub(crate) fn call_extrinsic_function(
-        routine: &'a CompiledRoutine,
+        workspace: &'a HashMap<Ident, CompiledRoutine>,
         symbol_table: &mut SymbolTable,
         call_stack: &mut Vec<DoFrame<'a>>,
         stack: &mut Stack,
         call: ExtrinsicFunctionCall,
     ) -> Result<(), RuntimeError> {
+        let routine = if let Some(routine) = call.routine {
+            workspace
+                .get(&routine)
+                .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)
+        } else {
+            Ok(call_stack.last().unwrap().routine)
+        }?;
+
         let (pc, parameters) = routine
             .tag(call.tag.as_ref())
             .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
         let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
         push_do_frame(
+            routine,
             symbol_table,
             call_stack,
             pc,

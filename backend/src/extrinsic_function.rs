@@ -72,7 +72,7 @@ impl Compile for ExtrinsicFunction {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ExtrinsicFunctionCall {
     pub tag: Option<Ident>,
-    routine: Option<Ident>,
+    pub routine: Option<Ident>,
     pub number_of_arguments_passed: u8,
     pub return_value_expected: bool,
 }
