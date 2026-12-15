@@ -32,7 +32,7 @@ impl CompiledRoutine {
     }
 }
 
-pub fn compile_routine(routine: ir::Routine) -> CompiledRoutine {
+pub fn compile_routine(routine: &ir::Routine) -> CompiledRoutine {
     let mut byte_code = ByteCode::new();
     let mut tags = HashMap::new();
     for (i, line) in routine.iter().enumerate() {

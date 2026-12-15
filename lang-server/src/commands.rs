@@ -1,7 +1,8 @@
 use std::{collections::HashMap, str::FromStr, sync::RwLock};
 
-use backend::runtime::Job;
+use backend::{compile_routine, runtime::Job};
 use serde_json::Value;
+use symbol_table::Ident;
 use tower_lsp::lsp_types::{MessageType, Url};
 
 use crate::{client::Client, document::Document};
@@ -58,10 +59,18 @@ impl Commands {
 
                     match parse_result.into_result() {
                         Ok(test_file) => {
-                            //only support for single routine right now.
-                            let byte_code =
-                                backend::compile_routine(test_file.routine[0].1.clone());
-                            let mut job = Job::new(&byte_code);
+                            let source = HashMap::from_iter(test_file.routine.iter().map(
+                                |(name, source)| {
+                                    (
+                                        Ident::try_from(name.as_str()).unwrap(),
+                                        compile_routine(source),
+                                    )
+                                },
+                            ));
+                            let mut job = Job::new(
+                                Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
+                                &source,
+                            );
                             job.run();
                             job.buffer.clone()
                         }

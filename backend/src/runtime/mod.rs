@@ -27,9 +27,9 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, fmt::Debug, str::FromStr};
+use std::{cmp::Ordering, collections::HashMap, fmt::Debug, str::FromStr};
 use symbol_table::{
-    CreationError, Direction, MVar, SymbolTable,
+    CreationError, Direction, Ident, MVar, SymbolTable,
     key::{Path, PathBound, PathType},
 };
 use thiserror::Error;
@@ -63,6 +63,7 @@ pub(crate) enum RuntimeError {
 
 #[derive(Debug)]
 pub(crate) struct DoFrame<'a> {
+    routine: &'a CompiledRoutine,
     pc: ProgramCounter<'a>,
     // Metadata for all for loops.
     for_stack: Vec<ForFrame>,
@@ -87,6 +88,7 @@ mod stack;
 pub use stack::Stack;
 
 pub struct Job<'a> {
+    workspace: &'a HashMap<Ident, CompiledRoutine>,
     //TODO: Replace with a proper output device later.
     pub buffer: String,
     /// Stack of values
@@ -96,7 +98,6 @@ pub struct Job<'a> {
     call_stack: Vec<DoFrame<'a>>,
 
     error: Option<RuntimeError>,
-    routine: &'a CompiledRoutine,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
@@ -166,18 +167,20 @@ StackAssembally! {
 }
 
 impl<'a> Job<'a> {
-    pub fn new(routine: &'a CompiledRoutine) -> Self {
+    pub fn new(routine: Ident, workspace: &'a HashMap<Ident, CompiledRoutine>) -> Self {
         let mut symbol_table = SymbolTable::default();
         symbol_table.push_new_frame();
+        let routine = workspace.get(&routine).unwrap();
         let mut job = Self {
+            workspace,
             buffer: String::new(),
             stack: stack::Stack::new(),
             symbol_table,
             error: None,
             call_stack: vec![],
-            routine,
         };
         push_do_frame(
+            routine,
             &mut job.symbol_table,
             &mut job.call_stack,
             routine.beginning_of_file(),
@@ -230,6 +233,7 @@ impl<'a> Job<'a> {
                         let mut pc = do_frame.pc.clone();
                         pc.advance_to_next_line();
                         push_do_frame(
+                            do_frame.routine,
                             &mut self.symbol_table,
                             &mut self.call_stack,
                             pc,
@@ -240,7 +244,7 @@ impl<'a> Job<'a> {
                     }
                     StackAssembally::ExtrinsicFunctionCall(call) => {
                         match Self::call_extrinsic_function(
-                            self.routine,
+                            self.workspace,
                             &mut self.symbol_table,
                             &mut self.call_stack,
                             &mut self.stack,
@@ -458,6 +462,7 @@ impl<'a> Job<'a> {
 #[cfg(test)]
 mod test {
     use std::{
+        collections::HashMap,
         fs::{self},
         path::PathBuf,
     };
@@ -471,15 +476,25 @@ mod test {
         print_errors,
     };
     use rstest::rstest;
+    use symbol_table::Ident;
 
     fn run_code_check_output(content: &str) {
         let (format, errors) = test_file().parse(&content).into_output_errors();
         print_errors(&errors, &content);
         let test_file = format.unwrap();
-        let byte_code = compile_routine(test_file.routine[0].1.clone());
+        let source = HashMap::from_iter(test_file.routine.iter().map(|(name, source)| {
+            (
+                Ident::try_from(name.as_str()).unwrap(),
+                compile_routine(source),
+            )
+        }));
+        let mut job = Job::new(
+            Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
+            &source,
+        );
 
-        let mut job = Job::new(&byte_code);
         job.run();
+
         assert_eq!(job.buffer, test_file.output);
         // All values must be used if they were added
         assert_eq!(job.stack, stack::Stack::new());
