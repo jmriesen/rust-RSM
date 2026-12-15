@@ -1,16 +1,20 @@
 ---Routine entry:
 entry
- d Print("foo","bar")
- w !
  d Print
+ d Print("foo")
+ d Print(,"bar")
+ d Print("foo","bar")
  d Print("foo","bar","buzz")
  q
 Print(x,y)
- w "pre-",x,"-",y,"-post"
+ w "pre-",x,"-",y,"-post",!
  q
 
 ---RuntimeError:
 Too few formal parameters
 ---Output:
-pre-foo-bar-post
 pre---post
+pre-foo--post
+pre--bar-post
+pre-foo-bar-post
+
