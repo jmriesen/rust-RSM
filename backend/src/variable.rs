@@ -119,9 +119,9 @@ impl Compile for Variable {
                 subscripts: self.subscripts.len(),
             };
             match context {
-                VarContext::Eval => comp.push_asm(StackAssembally::LoadVar(LoadVar { var })),
-                VarContext::Build => comp.push_asm(StackAssembally::PushVar(PushVar { var })),
-                _ => old_encoding(),
+                VarContext::Eval => comp.push_asm(LoadVar { var }),
+                VarContext::Build => comp.push_asm(PushVar { var }),
+                VarContext::BuildNullable => comp.push_asm(PushVarArg { var }),
             }
         } else {
             old_encoding()
@@ -142,5 +142,10 @@ pub struct LoadVar {
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct PushVar {
+    pub var: BuildVarInstructions,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct PushVarArg {
     pub var: BuildVarInstructions,
 }

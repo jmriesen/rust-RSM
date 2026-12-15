@@ -11,7 +11,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
-    intrinsic_functions::FunctionCodes,
+    intrinsic_functions::{FunctionCodes, Kind1Optional},
     line_info::{EndLine, StartLine},
     operators::{BinaryApply, UnaryApply},
     routine::CompiledRoutine,
@@ -19,7 +19,7 @@ use crate::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::ProgramCounter,
     },
-    variable::{BuildVarInstructions, LoadVar, PushVar},
+    variable::{BuildVarInstructions, LoadVar, PushVar, PushVarArg},
 };
 use ir::{
     IntrinsicVar,
@@ -27,8 +27,11 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, fmt::Debug};
-use symbol_table::{CreationError, MVar, SymbolTable, key::Path};
+use std::{cmp::Ordering, fmt::Debug, str::FromStr};
+use symbol_table::{
+    CreationError, Direction, MVar, SymbolTable,
+    key::{Path, PathBound, PathType},
+};
 use thiserror::Error;
 use value::Value;
 mod do_calls;
@@ -77,6 +80,7 @@ pub(crate) struct DoFrame<'a> {
 enum StackValue {
     Value(value::Value),
     Var(MVar<Path>),
+    Bound(MVar<PathBound>),
     VarUndefined,
 }
 #[derive(Debug, PartialEq)]
@@ -84,6 +88,13 @@ pub struct Stack(Vec<StackValue>);
 impl Stack {
     pub fn push_val(&mut self, value: value::Value) {
         self.0.push(StackValue::Value(value))
+    }
+
+    pub fn push_var(&mut self, value: MVar<Path>) {
+        self.0.push(StackValue::Var(value))
+    }
+    pub fn push_bound(&mut self, bound: MVar<PathBound>) {
+        self.0.push(StackValue::Bound(bound))
     }
     #[track_caller]
     pub fn pop_val(&mut self) -> value::Value {
@@ -93,14 +104,19 @@ impl Stack {
             None => panic!("Tried to pop empty Stack"),
         }
     }
-    pub fn push_var(&mut self, value: MVar<Path>) {
-        self.0.push(StackValue::Var(value))
-    }
     #[track_caller]
     pub fn pop_var(&mut self) -> MVar<Path> {
         match self.0.pop() {
             Some(StackValue::Var(value)) => value,
             Some(_) => panic!("Top of stack was not a mumps var"),
+            None => panic!("Tried to pop empty Stack"),
+        }
+    }
+    #[track_caller]
+    pub fn pop_bound(&mut self) -> MVar<PathBound> {
+        match self.0.pop() {
+            Some(StackValue::Bound(value)) => value,
+            Some(_) => panic!("Top of stack was not a mumps var bound"),
             None => panic!("Tried to pop empty Stack"),
         }
     }
@@ -131,6 +147,8 @@ pub struct NoOpCode;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
+/// Placeholder instruction.
+/// Used to hold instructions that have not yet been implemented
 pub struct TEMP(pub u8);
 
 macro_rules! StackAssembally{
@@ -161,6 +179,7 @@ pub enum StackAssembally {
 
 StackAssembally! {
     LoadVar,
+    PushVarArg,
     SetCodes,
     Value,
     WriteCodes,
@@ -310,7 +329,9 @@ impl<'a> Job<'a> {
                             self.symbol_table.set(&var, &val).unwrap();
                         }
                     },
-                    StackAssembally::TEMP { .. } => {}
+                    StackAssembally::TEMP { .. } => {
+                        panic!("Tried to run unknown stack command")
+                    }
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
                         if let E::If = command {
@@ -404,11 +425,27 @@ impl<'a> Job<'a> {
                             NewKind::Exclusive => self.symbol_table.new_all_but(vars).unwrap(),
                         }
                     }
-                    StackAssembally::FunctionCodes(function_codes) => match function_codes {
+                    StackAssembally::FunctionCodes(function) => match function {
                         FunctionCodes::Data => {
                             let var = self.stack.pop_var();
                             let data = self.symbol_table.data(&var);
                             self.stack.push_val(data.into());
+                        }
+                        FunctionCodes::Order(kind) => {
+                            let direction = match kind {
+                                Kind1Optional::Default => Direction::Forward,
+                                Kind1Optional::One => {
+                                    let direction = self.stack.pop_val();
+                                    if direction == Value::from_str("-1").unwrap() {
+                                        Direction::Backward
+                                    } else {
+                                        Direction::Forward
+                                    }
+                                }
+                            };
+                            let var = self.stack.pop_bound();
+                            let order = self.symbol_table.order(&var, direction);
+                            self.stack.push_val(order.unwrap_or_default());
                         }
                         _ => todo!("not yet supported"),
                     },
@@ -419,6 +456,10 @@ impl<'a> Job<'a> {
                             }
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
+                    }
+                    StackAssembally::PushVarArg(bound) => {
+                        let bound = Self::build_var(&mut self.stack, bound.var);
+                        self.stack.push_bound(bound);
                     }
                 }
             } else {
@@ -443,13 +484,13 @@ impl<'a> Job<'a> {
         }
     }
 
-    pub fn build_var(r_values: &mut Stack, var: BuildVarInstructions) -> MVar<Path> {
+    pub fn build_var<K: PathType>(r_values: &mut Stack, var: BuildVarInstructions) -> MVar<K> {
         let mut subscripts = vec![];
         for _ in 0..var.subscripts {
             subscripts.push(r_values.pop_val());
         }
         subscripts.reverse();
-        MVar::new(var.name, Path::new(subscripts.iter()).unwrap())
+        MVar::new(var.name, K::new(subscripts.iter()).unwrap())
     }
 }
 

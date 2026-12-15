@@ -1,0 +1,90 @@
+---Routine entry:
+ ; Based off M[UMPS] By Example written by Ed de Moel
+ s A(-34)=""
+ s A(-4)=""
+ s A(-3)=""
+ s A(-2)=""
+ s A(2)=""
+ s A(3,1)=""
+ s A(3,2)=""
+ s A(3,10,3)=""
+ s A(4)=""
+ s A(34)=""
+ s A("-5A")=""
+ s A("5A")=""
+ s A("A")=""
+ s A("AB")=""
+ s A("AD")=""
+ s A("B")=""
+ ;
+ w "Top level traversal",!
+ Set ID=-1 for K=1:1:25 set ID=$Order(A(ID)) w ID,!
+ ;
+ w "Reference/value pairs",!
+ w $Order(A(-34)),!
+ w $Order(A(34)),!
+ w $Order(A("B")),!
+ w $Order(A(3,1)),!
+ w $Order(A(3,10)),!
+ w $Order(A(3,10,"")),!
+ w $Order(A(3,10,3)),!
+ w $Order(A(-2)),!
+ w $Order(A("-5A")),!
+ ;
+ w "Forward/Reverse-Reference/value pairs",!
+ w $Order(A(3,1),1),!
+ w $Order(A(3,10),1),!
+ w $Order(A(3,10,""),1),!
+ w $Order(A(3,10,3),1),!
+ w $Order(A(3,1),-1),!
+ w $Order(A(3,10),-1),!
+ w $Order(A(3,10,""),-1),!
+ w $Order(A(""),-1),!
+
+---Output:
+Top level traversal
+2
+3
+4
+34
+-5A
+5A
+A
+AB
+AD
+B
+
+-34
+-4
+-3
+-2
+2
+3
+4
+34
+-5A
+5A
+A
+AB
+AD
+B
+Reference/value pairs
+-4
+-5A
+
+2
+
+3
+
+2
+5A
+Forward/Reverse-Reference/value pairs
+2
+
+3
+
+
+2
+3
+B
+

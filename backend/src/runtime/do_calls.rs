@@ -123,6 +123,9 @@ fn initialize_arguments(
             StackValue::VarUndefined => {
                 symbol_table.new_var([var])?;
             }
+            StackValue::Bound(_) => {
+                unreachable!("A bound should never be pushed onto the stack as an argument")
+            }
         }
     })
 }
