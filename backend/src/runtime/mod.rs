@@ -27,7 +27,12 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{cmp::Ordering, collections::HashMap, fmt::Debug, str::FromStr};
+use std::{
+    cmp::Ordering,
+    collections::HashMap,
+    fmt::{Debug, Display},
+    str::FromStr,
+};
 use symbol_table::{
     CreationError, Direction, Ident, MVar, SymbolTable,
     key::{Path, PathBound},
@@ -178,7 +183,7 @@ StackAssembally! {
     IntrinsicVar,
     TEMP,
 }
-impl std::fmt::Display for StackAssembally {
+impl Display for StackAssembally {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             StackAssembally::StartLine(StartLine { line_numb, level }) => {
@@ -195,7 +200,6 @@ impl std::fmt::Display for StackAssembally {
             StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
             StackAssembally::EndCommand(_) => write!(f, "*"),
             StackAssembally::NoOpCode(_) => write!(f, ""),
-            StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
             StackAssembally::IfElse(_) => write!(f, "IfElse"),
             StackAssembally::KillInstruction(_) => write!(f, "Kill"),
             StackAssembally::QuitCodes(_) => write!(f, "Quit"),
@@ -205,11 +209,12 @@ impl std::fmt::Display for StackAssembally {
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
             StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
+            StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
         Ok(())
     }
 }
-impl<'a> std::fmt::Display for Job<'a> {
+impl<'a> Display for Job<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let current_stack = self
             .call_stack
@@ -254,9 +259,6 @@ impl<'a> Job<'a> {
         while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc.next().cloned() {
                 match instruction {
-                    StackAssembally::Value(value) => {
-                        self.stack.push_val(value.clone());
-                    }
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
                         WriteCodes::Bang => self.buffer.push('\n'),
                         WriteCodes::Clear => todo!(),
@@ -267,6 +269,9 @@ impl<'a> Job<'a> {
                                 .push_str(core::str::from_utf8(value.content()).unwrap());
                         }
                     },
+                    StackAssembally::Value(value) => {
+                        self.stack.push_val(value.clone());
+                    }
                     StackAssembally::Binary(op) => {
                         let second = self.stack.pop_val()?;
                         let first = self.stack.pop_val()?;
@@ -288,7 +293,9 @@ impl<'a> Job<'a> {
                             }
                         }
                     }
-                    StackAssembally::EndLine(_) | StackAssembally::EndCommand(_) => {}
+                    StackAssembally::EndLine(_)
+                    | StackAssembally::EndCommand(_)
+                    | StackAssembally::NoOpCode(_) => {}
                     StackAssembally::DoArgLess(_) => {
                         let mut pc = do_frame.pc.clone();
                         pc.advance_to_next_line();
@@ -328,9 +335,6 @@ impl<'a> Job<'a> {
                     StackAssembally::VarAsm(asm) => {
                         Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
                     }
-
-                    StackAssembally::NoOpCode(_no_op_code) => {}
-
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
                             let var = self.stack.pop_var();

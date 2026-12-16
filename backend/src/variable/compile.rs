@@ -1,12 +1,11 @@
+use super::{Kind, VarAsm};
+use crate::{Compile, StackAssembally, byte_code::ByteCode, runtime::TEMP};
 use ir::{
     Variable,
     variable::{Env, GlobleIdent, VariableType},
 };
 use value::Value;
 
-use crate::{Compile, StackAssembally, byte_code::ByteCode, runtime::TEMP};
-
-use super::{Kind, VarAsm};
 enum VarCodes {
     Named = 0,
     //Global
