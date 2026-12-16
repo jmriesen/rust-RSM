@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
-    fmt::Debug,
+    fmt::{Debug, Formatter},
 };
 
 use symbol_table::Ident;
@@ -14,21 +14,7 @@ pub struct CompiledRoutine {
 }
 impl std::fmt::Display for CompiledRoutine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let tags: BTreeMap<_, _> = self
-            .tags
-            .iter()
-            .map(|(name, (location, _args))| (location, name))
-            .collect();
-
-        self.byte_code
-            .write(f, |f: &mut std::fmt::Formatter<'_>, location| {
-                if let Some(&name) = tags.get(&location) {
-                    writeln!(f, "{name:<9} ")?
-                }
-                Ok(())
-            })?;
-
-        Ok(())
+        self.write(f, |_, _| Ok(()))
     }
 }
 
@@ -51,6 +37,27 @@ impl CompiledRoutine {
             }
             None => Some((self.beginning_of_file(), &None)),
         }
+    }
+    pub(crate) fn write(
+        &self,
+        f: &mut Formatter<'_>,
+        mut extra: impl FnMut(&mut Formatter<'_>, Location) -> std::fmt::Result,
+    ) -> std::fmt::Result {
+        let tags: BTreeMap<_, _> = self
+            .tags
+            .iter()
+            .map(|(name, (location, _args))| (location, name))
+            .collect();
+
+        self.byte_code
+            .write(f, |f: &mut std::fmt::Formatter<'_>, location| {
+                extra(f, location)?;
+                if let Some(&name) = tags.get(&location) {
+                    writeln!(f, "{name:<9} ")?
+                }
+                Ok(())
+            })?;
+        Ok(())
     }
 }
 

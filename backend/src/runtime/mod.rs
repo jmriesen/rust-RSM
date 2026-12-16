@@ -21,6 +21,7 @@ use crate::{
     },
     variable::{BuildVarInstructions, LoadVar, PushVar, PushVarArg},
 };
+use anyhow::Context;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -180,7 +181,7 @@ impl std::fmt::Display for StackAssembally {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             StackAssembally::StartLine(StartLine { line_numb, level }) => {
-                write!(f, "\t{line_numb}:{level}")
+                write!(f, "\t{line_numb:>2}:{level}")
             }
             StackAssembally::EndLine(_) => write!(f, "\n"),
             StackAssembally::Value(_) => write!(f, "Val"),
@@ -209,6 +210,21 @@ impl std::fmt::Display for StackAssembally {
             StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
         }?;
         Ok(())
+    }
+}
+impl<'a> std::fmt::Display for Job<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let current_stack = self
+            .call_stack
+            .last()
+            .expect("Must be a call stack since we did not exit cleanly");
+        let pc_location = current_stack.pc.current_location();
+        current_stack.routine.write(f, |f, location| {
+            if location == pc_location {
+                write!(f, "----><-----")?
+            }
+            Ok(())
+        })
     }
 }
 
@@ -521,6 +537,7 @@ mod test {
         compile_routine,
         runtime::{Job, stack},
     };
+    use anyhow::Context;
     use frontend::{
         parser::{Parser, test_file},
         print_errors,
@@ -538,16 +555,17 @@ mod test {
                 compile_routine(source),
             )
         }));
-        for (name, routine) in &source {
-            println!("{name}");
-            println!("{routine}");
-        }
+        /*
+                for (name, routine) in &source {
+                    println!("{name}");
+                    println!("{routine}");
+                }
+        */
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
             &source,
         );
-
-        job.run().unwrap();
+        job.run().with_context(|| format!("\n{job}")).unwrap();
 
         assert_eq!(job.buffer, test_file.output);
         // All values must be used if they were added
