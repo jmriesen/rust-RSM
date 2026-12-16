@@ -149,29 +149,35 @@ pub enum StackAssembally {
 }}
 
 StackAssembally! {
+    PushVar,
     LoadVar,
     PushVarArg,
-    SetCodes,
-    Value,
-    WriteCodes,
+
     Binary,
     Unary,
-    EndLine,
+    Value,
+
     StartLine,
+    EndLine,
     EndCommand,
-    ForAsm,
     NoOpCode,
+
+    ForAsm,
     IfElse,
-    KillInstruction,
-    PushVar,
-    QuitCodes,
+
     Jump,
-    DoArgLess,
-    IntrinsicVar,
+
+    SetCodes,
+    WriteCodes,
+    KillInstruction,
+    QuitCodes,
     NewStackAsm,
+
+    DoArgLess,
     ExtrinsicFunctionCall,
-    FunctionCodes,
     ArgmentCodes,
+    FunctionCodes,
+    IntrinsicVar,
     TEMP,
 }
 impl std::fmt::Display for StackAssembally {
