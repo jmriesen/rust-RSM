@@ -1,3 +1,4 @@
+use anyhow::{Context, Result, anyhow};
 use symbol_table::key::PathBound;
 
 use symbol_table::key::Path;
@@ -27,12 +28,13 @@ impl Stack {
         self.0.push(StackValue::VarUndefined)
     }
     #[track_caller]
-    pub fn pop_val(&mut self) -> value::Value {
-        match self.0.pop() {
-            Some(StackValue::Value(value)) => value,
-            Some(_) => panic!("Top of stack was not a mumps value"),
-            None => panic!("Tried to pop empty Stack"),
-        }
+    pub fn pop_val(&mut self) -> Result<value::Value> {
+        self.pop()
+            .map(|x| match x {
+                StackValue::Value(value) => Ok(value),
+                _ => Err(anyhow::anyhow!("Top value was not a value")),
+            })
+            .context("Was expecting a value to be on the stack")?
     }
     #[track_caller]
     pub fn pop_var(&mut self) -> MVar<Path> {
@@ -52,8 +54,8 @@ impl Stack {
     }
 
     #[track_caller]
-    pub(super) fn pop(&mut self) -> StackValue {
-        self.0.pop().expect("Tried to pop empty Stack")
+    pub(super) fn pop(&mut self) -> Result<StackValue> {
+        self.0.pop().ok_or(anyhow!("Tried to pop empty Stack"))
     }
 
     pub(super) fn drain(&mut self, number_of_items: usize) -> impl Iterator<Item = StackValue> {

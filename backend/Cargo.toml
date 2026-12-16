@@ -9,6 +9,7 @@ value = {path = "../value/"}
 symbol_table= {path = "../symbol_table/"}
 thiserror = {workspace = true}
 serde = { version = "1.0.210", features = ["derive"] }
+anyhow = "1.0.105"
 
 [dev-dependencies]
 frontend= {path="../frontend/", features = ["fuzzing"]}

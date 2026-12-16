@@ -38,8 +38,9 @@ mod do_calls;
 pub mod program_counter;
 const MAX_DO_FRAMES: usize = 127;
 
+/// On of the standard defined mumps errors
 #[derive(Error, PartialEq, Debug)]
-pub(crate) enum RuntimeError {
+pub(crate) enum MumpsRuntimeError {
     #[error("Undefined Index variable")]
     UndefinedIndexVariable,
     #[error("Not yet supported {}",.0)]
@@ -59,6 +60,16 @@ pub(crate) enum RuntimeError {
     DoStackOverflow,
     #[error(transparent)]
     QuitError(#[from] QuitExitErrors),
+}
+
+/// Anything that could go wrong during runtime.
+/// Includes Mumps errors that occur during runtime and errors in the underlying stack machine.
+#[derive(Error, Debug)]
+pub(crate) enum RuntimeError {
+    #[error(transparent)]
+    StackMachine(#[from] anyhow::Error),
+    #[error(transparent)]
+    Mumps(#[from] MumpsRuntimeError),
 }
 
 #[derive(Debug)]
@@ -97,7 +108,7 @@ pub struct Job<'a> {
     /// Do Stack
     call_stack: Vec<DoFrame<'a>>,
 
-    error: Option<RuntimeError>,
+    error: Option<MumpsRuntimeError>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
@@ -165,6 +176,41 @@ StackAssembally! {
     ArgmentCodes,
     TEMP,
 }
+impl std::fmt::Display for StackAssembally {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            StackAssembally::StartLine(StartLine { line_numb, level }) => {
+                write!(f, "\t{line_numb}:{level}")
+            }
+            StackAssembally::EndLine(_) => write!(f, "\n"),
+            StackAssembally::Value(_) => write!(f, "Val"),
+            StackAssembally::Binary(_) => write!(f, "OpB"),
+            StackAssembally::Unary(_) => write!(f, "OpU"),
+            StackAssembally::PushVar(_) => write!(f, "PushVar"),
+            StackAssembally::PushVarArg(_) => write!(f, "PushVarArg"),
+            StackAssembally::SetCodes(_) => write!(f, "Set"),
+            StackAssembally::WriteCodes(_) => write!(f, "Write"),
+            StackAssembally::ForMetaData(_) => write!(f, "For("),
+            StackAssembally::ForParameterType(_) => write!(f, "ForType"),
+            StackAssembally::ForEnd(_) => write!(f, ")For"),
+            StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
+            StackAssembally::EndCommand(_) => write!(f, "*"),
+            StackAssembally::NoOpCode(_) => write!(f, ""),
+            StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
+            StackAssembally::LoadVar(_) => write!(f, "Load"),
+            StackAssembally::IfElse(_) => write!(f, "IfElse"),
+            StackAssembally::KillInstruction(_) => write!(f, "Kill"),
+            StackAssembally::QuitCodes(_) => write!(f, "Quit"),
+            StackAssembally::Jump(_) => write!(f, "Jump"),
+            StackAssembally::DoArgLess(_) => write!(f, "Do"),
+            StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
+            StackAssembally::NewStackAsm(_) => write!(f, "New"),
+            StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
+            StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
+        }?;
+        Ok(())
+    }
+}
 
 impl<'a> Job<'a> {
     pub fn new(routine: Ident, workspace: &'a HashMap<Ident, CompiledRoutine>) -> Self {
@@ -190,7 +236,7 @@ impl<'a> Job<'a> {
         .expect("Can't error if no arguments were provided");
         job
     }
-    pub fn run(&mut self) {
+    pub fn run(&mut self) -> anyhow::Result<()> {
         while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc.next().cloned() {
                 match instruction {
@@ -202,18 +248,18 @@ impl<'a> Job<'a> {
                         WriteCodes::Clear => todo!(),
                         WriteCodes::Tab => todo!(),
                         WriteCodes::Expression => {
-                            let value = self.stack.pop_val();
+                            let value = self.stack.pop_val()?;
                             self.buffer
                                 .push_str(core::str::from_utf8(value.content()).unwrap());
                         }
                     },
                     StackAssembally::Binary(op) => {
-                        let second = self.stack.pop_val();
-                        let first = self.stack.pop_val();
+                        let second = self.stack.pop_val()?;
+                        let first = self.stack.pop_val()?;
                         self.stack.push_val(op.apply(first, second));
                     }
                     StackAssembally::Unary(op) => {
-                        let value = self.stack.pop_val();
+                        let value = self.stack.pop_val()?;
                         self.stack.push_val(op.apply(value));
                     }
                     StackAssembally::StartLine(line_info) => {
@@ -251,7 +297,10 @@ impl<'a> Job<'a> {
                             call,
                         ) {
                             Ok(()) => (),
-                            Err(runtime_error) => self.error = Some(runtime_error),
+                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                            Err(RuntimeError::Mumps(runtime_error)) => {
+                                self.error = Some(runtime_error)
+                            }
                         }
                     }
                     StackAssembally::ForMetaData(meta_data) => {
@@ -269,7 +318,7 @@ impl<'a> Job<'a> {
                             &mut self.symbol_table,
                             &mut self.stack,
                             &mut do_frame.pc,
-                        );
+                        )?;
                     }
                     StackAssembally::ForEnd(_for_end) => {
                         Self::loop_condition_check_slash_increment(
@@ -281,14 +330,14 @@ impl<'a> Job<'a> {
                     }
                     StackAssembally::NoOpCode(_no_op_code) => {}
                     StackAssembally::LoadVar(load_var) => {
-                        let var = Self::build_var(&mut self.stack, load_var.var);
+                        let var = Self::build_var(&mut self.stack, load_var.var)?;
                         let val = self.symbol_table.get(&var).unwrap_or_default();
                         self.stack.push_val(val);
                     }
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
                             let var = self.stack.pop_var();
-                            let val = self.stack.pop_val();
+                            let val = self.stack.pop_val()?;
                             self.symbol_table.set(&var, &val).unwrap();
                         }
                     },
@@ -298,7 +347,7 @@ impl<'a> Job<'a> {
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
                         if let E::If = command {
-                            let condition = self.stack.pop_val();
+                            let condition = self.stack.pop_val()?;
                             do_frame.test = bool::from(condition);
                         }
                         if match command {
@@ -332,7 +381,7 @@ impl<'a> Job<'a> {
                         }
                     }
                     StackAssembally::PushVar(push_var) => {
-                        let l_value = Self::build_var(&mut self.stack, push_var.var);
+                        let l_value = Self::build_var(&mut self.stack, push_var.var)?;
                         self.stack.push_var(l_value);
                     }
                     StackAssembally::QuitCodes(quit_codes) => {
@@ -346,7 +395,7 @@ impl<'a> Job<'a> {
                     }
                     StackAssembally::Jump(jump) => {
                         let should_jump = match jump.r#type {
-                            JumpCodes::Conditional => !bool::from(self.stack.pop_val()),
+                            JumpCodes::Conditional => !bool::from(self.stack.pop_val()?),
                             JumpCodes::Unconditional => {
                                 // Should just be "true", but leaving as unimplemented!() until I have a
                                 // test case that uses this.
@@ -397,7 +446,7 @@ impl<'a> Job<'a> {
                             let direction = match kind {
                                 Kind1Optional::Default => Direction::Forward,
                                 Kind1Optional::One => {
-                                    let direction = self.stack.pop_val();
+                                    let direction = self.stack.pop_val()?;
                                     if direction == Value::from_str("-1").unwrap() {
                                         Direction::Backward
                                     } else {
@@ -420,7 +469,7 @@ impl<'a> Job<'a> {
                         }
                     }
                     StackAssembally::PushVarArg(bound) => {
-                        let bound = Self::build_var(&mut self.stack, bound.var);
+                        let bound = Self::build_var(&mut self.stack, bound.var)?;
                         self.stack.push_bound(bound);
                     }
                 }
@@ -429,6 +478,7 @@ impl<'a> Job<'a> {
                 self.symbol_table.pop_new_frame();
             }
         }
+        Ok(())
     }
 
     /// Exit the current line.
@@ -437,7 +487,7 @@ impl<'a> Job<'a> {
         for_stack: &mut Vec<ForFrame>,
         symbol_table: &mut SymbolTable,
         pc: &mut ProgramCounter<'_>,
-        error: &mut Option<RuntimeError>,
+        error: &mut Option<MumpsRuntimeError>,
     ) {
         if !for_stack.is_empty() {
             Self::loop_condition_check_slash_increment(for_stack, symbol_table, pc, error);
@@ -449,13 +499,13 @@ impl<'a> Job<'a> {
     pub fn build_var<K: PathType>(
         r_values: &mut stack::Stack,
         var: BuildVarInstructions,
-    ) -> MVar<K> {
+    ) -> anyhow::Result<MVar<K>> {
         let mut subscripts = vec![];
         for _ in 0..var.subscripts {
-            subscripts.push(r_values.pop_val());
+            subscripts.push(r_values.pop_val()?);
         }
         subscripts.reverse();
-        MVar::new(var.name, K::new(subscripts.iter()).unwrap())
+        Ok(MVar::new(var.name, K::new(subscripts.iter()).unwrap()))
     }
 }
 
@@ -488,12 +538,16 @@ mod test {
                 compile_routine(source),
             )
         }));
+        for (name, routine) in &source {
+            println!("{name}");
+            println!("{routine}");
+        }
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
             &source,
         );
 
-        job.run();
+        job.run().unwrap();
 
         assert_eq!(job.buffer, test_file.output);
         // All values must be used if they were added
@@ -508,7 +562,7 @@ mod test {
     #[rstest]
     fn runtime_tests(#[files("tests/*/*.test")] file: PathBuf) {
         let content = fs::read_to_string(file).unwrap();
-        run_code_check_output(&content)
+        run_code_check_output(&content);
     }
 
     #[rstest]

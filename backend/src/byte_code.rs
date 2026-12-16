@@ -1,7 +1,7 @@
 use crate::runtime::{StackAssembally, program_counter::ProgramCounter};
 use serde::{Deserialize, Serialize};
 use std::{
-    fmt::Debug,
+    fmt::{Debug, Formatter},
     ops::{Add, AddAssign},
 };
 
@@ -9,14 +9,14 @@ pub struct ByteCode(pub(crate) Vec<StackAssembally>);
 
 impl Debug for ByteCode {
     #[cfg_attr(test, mutants::skip)]
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("BiteCode")
             .field(&ProgramCounter::new(self))
             .finish()
     }
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Serialize, Deserialize, Hash)]
 pub struct Location(pub usize);
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Serialize, Deserialize)]
 pub struct JumpOffset(pub i16);
@@ -62,5 +62,21 @@ impl ByteCode {
     }
     pub fn append(&mut self, other: ByteCode) {
         self.0.extend(other.0);
+    }
+    pub(crate) fn write(
+        &self,
+        f: &mut Formatter<'_>,
+        mut extra: impl FnMut(&mut Formatter<'_>, Location) -> std::fmt::Result,
+    ) -> std::fmt::Result {
+        for (index, instruction) in self
+            .0
+            .iter()
+            .enumerate()
+            .map(|(index, ins)| (Location(index), ins))
+        {
+            extra(f, index)?;
+            write!(f, "{instruction} ")?
+        }
+        Ok(())
     }
 }

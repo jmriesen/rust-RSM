@@ -1,7 +1,7 @@
 use crate::{
     byte_code::Location,
     commands::r#for::{ForMetaData, ForParameterType},
-    runtime::{Job, RuntimeError, Stack, program_counter::ProgramCounter},
+    runtime::{Job, MumpsRuntimeError, Stack, program_counter::ProgramCounter},
 };
 use symbol_table::{MVar, SymbolTable, key::Path};
 use value::{Number, Value};
@@ -85,25 +85,25 @@ impl<'a> Job<'a> {
         symbol_table: &mut SymbolTable,
         stack: &mut Stack,
         pc: &mut ProgramCounter<'_>,
-    ) {
+    ) -> anyhow::Result<()> {
         let mut frame = for_stack.last_mut();
         let frame = frame.as_mut().unwrap();
         let new_range = match r#type {
-            ForParameterType::Value => (stack.pop_val(), None),
+            ForParameterType::Value => (stack.pop_val()?, None),
             //NOTE: if using a range (bounded/unbounded) the initial value is always converted into a
             //number first.
             ForParameterType::Unbounded => {
-                let increment = Number::from(stack.pop_val());
+                let increment = Number::from(stack.pop_val()?);
                 (
-                    Number::from(stack.pop_val()).into(),
+                    Number::from(stack.pop_val()?).into(),
                     Some((increment, None)),
                 )
             }
             ForParameterType::Bounded => {
-                let end = Number::from(stack.pop_val());
-                let increment = Number::from(stack.pop_val());
+                let end = Number::from(stack.pop_val()?);
+                let increment = Number::from(stack.pop_val()?);
                 (
-                    Number::from(stack.pop_val()).into(),
+                    Number::from(stack.pop_val()?).into(),
                     Some((increment, Some(end))),
                 )
             }
@@ -134,13 +134,14 @@ impl<'a> Job<'a> {
             Behavior::Continue
         }
         .apply(for_stack, pc);
+        Ok(())
     }
 
     pub(crate) fn loop_condition_check_slash_increment(
         for_stack: &mut Vec<ForFrame>,
         symbol_table: &mut SymbolTable,
         pc: &mut ProgramCounter<'_>,
-        error: &mut Option<RuntimeError>,
+        error: &mut Option<MumpsRuntimeError>,
     ) {
         let for_frame = for_stack.last().unwrap();
         let behavior: Behavior = if let Some(args) = &for_frame.args_frame {
@@ -165,7 +166,7 @@ impl<'a> Job<'a> {
                         Behavior::CheckForMoreArgs
                     }
                 } else {
-                    *error = Some(RuntimeError::UndefinedIndexVariable);
+                    *error = Some(MumpsRuntimeError::UndefinedIndexVariable);
                     Behavior::Error
                 }
             } else {

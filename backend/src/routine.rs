@@ -1,4 +1,7 @@
-use std::{collections::HashMap, fmt::Debug};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt::Debug,
+};
 
 use symbol_table::Ident;
 
@@ -8,6 +11,25 @@ use crate::{ByteCode, Compile, byte_code::Location, runtime::program_counter::Pr
 pub struct CompiledRoutine {
     byte_code: ByteCode,
     tags: HashMap<Ident, (Location, Option<Vec<Ident>>)>,
+}
+impl std::fmt::Display for CompiledRoutine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let tags: BTreeMap<_, _> = self
+            .tags
+            .iter()
+            .map(|(name, (location, _args))| (location, name))
+            .collect();
+
+        self.byte_code
+            .write(f, |f: &mut std::fmt::Formatter<'_>, location| {
+                if let Some(&name) = tags.get(&location) {
+                    writeln!(f, "{name:<9} ")?
+                }
+                Ok(())
+            })?;
+
+        Ok(())
+    }
 }
 
 impl CompiledRoutine {
