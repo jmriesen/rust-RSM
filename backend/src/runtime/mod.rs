@@ -19,7 +19,7 @@ use crate::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::ProgramCounter,
     },
-    variable::{BuildVarInstructions, LoadVar, PushVar, PushVarArg},
+    variable::VarAsm,
 };
 use ir::{
     IntrinsicVar,
@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use std::{cmp::Ordering, collections::HashMap, fmt::Debug, str::FromStr};
 use symbol_table::{
     CreationError, Direction, Ident, MVar, SymbolTable,
-    key::{Path, PathBound, PathType},
+    key::{Path, PathBound},
 };
 use thiserror::Error;
 use value::Value;
@@ -149,9 +149,7 @@ pub enum StackAssembally {
 }}
 
 StackAssembally! {
-    PushVar,
-    LoadVar,
-    PushVarArg,
+    VarAsm,
 
     Binary,
     Unary,
@@ -190,16 +188,14 @@ impl std::fmt::Display for StackAssembally {
             StackAssembally::Value(_) => write!(f, "Val"),
             StackAssembally::Binary(_) => write!(f, "OpB"),
             StackAssembally::Unary(_) => write!(f, "OpU"),
-            StackAssembally::PushVar(_) => write!(f, "PushVar"),
-            StackAssembally::PushVarArg(_) => write!(f, "PushVarArg"),
             StackAssembally::SetCodes(_) => write!(f, "Set"),
             StackAssembally::WriteCodes(_) => write!(f, "Write"),
             StackAssembally::ForAsm(x) => write!(f, "{x}"),
+            StackAssembally::VarAsm(x) => write!(f, "{x}"),
             StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
             StackAssembally::EndCommand(_) => write!(f, "*"),
             StackAssembally::NoOpCode(_) => write!(f, ""),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
-            StackAssembally::LoadVar(_) => write!(f, "Load"),
             StackAssembally::IfElse(_) => write!(f, "IfElse"),
             StackAssembally::KillInstruction(_) => write!(f, "Kill"),
             StackAssembally::QuitCodes(_) => write!(f, "Quit"),
@@ -253,6 +249,7 @@ impl<'a> Job<'a> {
         .expect("Can't error if no arguments were provided");
         job
     }
+
     pub fn run(&mut self) -> anyhow::Result<()> {
         while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc.next().cloned() {
@@ -328,13 +325,12 @@ impl<'a> Job<'a> {
                         &mut self.symbol_table,
                         &mut self.error,
                     )?,
+                    StackAssembally::VarAsm(asm) => {
+                        Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
+                    }
 
                     StackAssembally::NoOpCode(_no_op_code) => {}
-                    StackAssembally::LoadVar(load_var) => {
-                        let var = Self::build_var(&mut self.stack, load_var.var)?;
-                        let val = self.symbol_table.get(&var).unwrap_or_default();
-                        self.stack.push_val(val);
-                    }
+
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
                             let var = self.stack.pop_var();
@@ -381,10 +377,7 @@ impl<'a> Job<'a> {
                             }
                         }
                     }
-                    StackAssembally::PushVar(push_var) => {
-                        let l_value = Self::build_var(&mut self.stack, push_var.var)?;
-                        self.stack.push_var(l_value);
-                    }
+
                     StackAssembally::QuitCodes(quit_codes) => {
                         let result = Self::quit(
                             quit_codes,
@@ -469,10 +462,6 @@ impl<'a> Job<'a> {
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
                     }
-                    StackAssembally::PushVarArg(bound) => {
-                        let bound = Self::build_var(&mut self.stack, bound.var)?;
-                        self.stack.push_bound(bound);
-                    }
                 }
             } else {
                 self.call_stack.pop();
@@ -495,18 +484,6 @@ impl<'a> Job<'a> {
         } else {
             pc.advance_to_next_line();
         }
-    }
-
-    pub fn build_var<K: PathType>(
-        r_values: &mut stack::Stack,
-        var: BuildVarInstructions,
-    ) -> anyhow::Result<MVar<K>> {
-        let mut subscripts = vec![];
-        for _ in 0..var.subscripts {
-            subscripts.push(r_values.pop_val()?);
-        }
-        subscripts.reverse();
-        Ok(MVar::new(var.name, K::new(subscripts.iter()).unwrap()))
     }
 }
 

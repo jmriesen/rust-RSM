@@ -1,11 +1,11 @@
-use crate::{Compile, byte_code::ByteCode, variable::VarContext};
+use crate::{Compile, byte_code::ByteCode, variable::Kind};
 use ir::commands::{New, NewKind};
 use serde::{Deserialize, Serialize};
 
 impl Compile for New {
     type Context = ();
     fn compile(&self, byte_code: &mut ByteCode, _: &()) {
-        self.vars.compile(byte_code, &VarContext::Build);
+        self.vars.compile(byte_code, &Kind::Var);
         byte_code.push_asm(crate::runtime::StackAssembally::NewStackAsm(NewStackAsm {
             kind: self.kind.clone(),
             number_of_variables: self.vars.len() as u8,

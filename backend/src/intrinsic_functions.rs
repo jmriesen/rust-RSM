@@ -4,7 +4,7 @@ use crate::{
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
     runtime::{StackAssembally, TEMP},
-    variable::VarContext,
+    variable::Kind,
 };
 use ir::{
     Expression, IntrinsicFunction,
@@ -60,7 +60,7 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
 }
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for VarFunction<REQUIRED, OPTIONAL> {
-    type Context = (VarContext, FunctionCodes);
+    type Context = (Kind, FunctionCodes);
     fn compile(&self, comp: &mut ByteCode, (context, fn_code_base): &Self::Context) {
         self.variable.compile(comp, context);
         self.function.compile(comp, fn_code_base);
@@ -148,27 +148,27 @@ impl Compile for IntrinsicFunction {
                 function.compile(comp, &(FunctionCodes::Translate))
             }
             IntrinsicFunction::QLength(function) => {
-                function.compile(comp, &(VarContext::Eval, FunctionCodes::QLength))
+                function.compile(comp, &(Kind::Eval, FunctionCodes::QLength))
             }
             IntrinsicFunction::QSubscript(function) => {
-                function.compile(comp, &(VarContext::Eval, FunctionCodes::QSubscript))
+                function.compile(comp, &(Kind::Eval, FunctionCodes::QSubscript))
             }
             IntrinsicFunction::Data(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Data))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Data))
             }
             IntrinsicFunction::Get(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Get))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Get))
             }
             IntrinsicFunction::Increment(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Increment))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Increment))
             }
             IntrinsicFunction::Name(function) => {
-                function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Name))
+                function.compile(comp, &(Kind::Bound, FunctionCodes::Name))
             }
             IntrinsicFunction::Order(function) => function.compile(
                 comp,
                 &(
-                    VarContext::BuildNullable,
+                    Kind::Bound,
                     FunctionCodes::Order(
                         match function
                             .function
@@ -185,7 +185,7 @@ impl Compile for IntrinsicFunction {
                 ),
             ),
             IntrinsicFunction::Query(function) => {
-                function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Query))
+                function.compile(comp, &(Kind::Bound, FunctionCodes::Query))
             }
             IntrinsicFunction::Next(function) => {
                 //Next is just an Order with a hard coded argument

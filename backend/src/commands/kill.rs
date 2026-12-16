@@ -1,13 +1,13 @@
 use ir::commands::kill::{Kill, KillType};
 use serde::{Deserialize, Serialize};
 
-use crate::{Compile, variable::VarContext};
+use crate::{Compile, variable::Kind};
 
 impl Compile for Kill {
     type Context = ();
 
     fn compile(&self, bite_code: &mut crate::ByteCode, _context: &Self::Context) {
-        self.variables.compile(bite_code, &VarContext::Build);
+        self.variables.compile(bite_code, &Kind::Var);
         bite_code.push_asm(crate::runtime::StackAssembally::KillInstruction(
             KillInstruction {
                 r#type: self.r#type,

@@ -1,5 +1,4 @@
 use ir::commands::r#for::{For, ForKind};
-use serde::{Deserialize, Serialize};
 
 use crate::{
     Compile,
@@ -7,7 +6,7 @@ use crate::{
     commands::r#for::{Arg, End, ForAsm, Kind, MetaData},
     expression::ExpressionContext,
     runtime::{EndCommand, NoOpCode},
-    variable::VarContext,
+    variable::Kind as VarKind,
 };
 
 impl Compile for For {
@@ -31,7 +30,7 @@ impl Compile for For {
                 variable,
                 arguments,
             } => {
-                variable.compile(bite_code, &VarContext::Build);
+                variable.compile(bite_code, &VarKind::Var);
                 //-----
                 for range in arguments {
                     range

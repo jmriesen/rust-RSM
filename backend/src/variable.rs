@@ -1,17 +1,21 @@
-use crate::{Compile, StackAssembally, byte_code::ByteCode, runtime::TEMP};
+use crate::{
+    Compile, StackAssembally,
+    byte_code::ByteCode,
+    runtime::{Job, Stack, TEMP},
+};
 use ir::{
     Variable,
     variable::{Env, GlobleIdent, VariableType},
 };
 use serde::{Deserialize, Serialize};
-use symbol_table::Ident;
+use symbol_table::{Ident, MVar, SymbolTable, key::PathType};
 use value::Value;
 
-#[derive(Clone, Copy)]
-pub enum VarContext {
-    Eval = 61_isize,
-    Build = 62_isize,
-    BuildNullable = 63_isize,
+#[derive(Debug, Deserialize, Serialize, Clone, Copy)]
+pub enum Kind {
+    Eval,
+    Var,
+    Bound,
 }
 
 pub enum VarCodes {
@@ -26,11 +30,11 @@ pub enum VarCodes {
 
 const INDIRECT_VAR: u8 = 66;
 impl Compile for Variable {
-    type Context = VarContext;
+    type Context = Kind;
     //Remove this eventually, currently required since the new encoding is technically redundant.
     //However I want to move towards the new encoding in general.
     #[cfg_attr(test, mutants::skip)]
-    fn compile(&self, comp: &mut ByteCode, context: &VarContext) {
+    fn compile(&self, comp: &mut ByteCode, context: &Kind) {
         use crate::expression::ExpressionContext;
         use VariableType as E;
         match &self.var_type {
@@ -113,16 +117,16 @@ impl Compile for Variable {
         {
             let name = symbol_table::Ident::try_from(name.0.as_str()).unwrap();
 
-            let var = BuildVarInstructions {
+            comp.push_asm(VarAsm {
                 name,
                 //"Only supporting named variables right now."),
                 subscripts: self.subscripts.len(),
-            };
-            match context {
-                VarContext::Eval => comp.push_asm(LoadVar { var }),
-                VarContext::Build => comp.push_asm(PushVar { var }),
-                VarContext::BuildNullable => comp.push_asm(PushVarArg { var }),
-            }
+                kind: match context {
+                    Kind::Eval => Kind::Eval,
+                    Kind::Var => Kind::Var,
+                    Kind::Bound => Kind::Bound,
+                },
+            });
         } else {
             old_encoding()
         }
@@ -130,22 +134,51 @@ impl Compile for Variable {
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct BuildVarInstructions {
-    pub name: Ident,
-    pub subscripts: usize,
+pub struct VarAsm {
+    kind: Kind,
+    name: Ident,
+    subscripts: usize,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct LoadVar {
-    pub var: BuildVarInstructions,
+impl std::fmt::Display for VarAsm {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.kind {
+            Kind::Eval => write!(f, "VarE"),
+            Kind::Var => write!(f, "VarC"),
+            Kind::Bound => write!(f, "VarB"),
+        }
+    }
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct PushVar {
-    pub var: BuildVarInstructions,
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct PushVarArg {
-    pub var: BuildVarInstructions,
+impl<'a> Job<'a> {
+    fn build_var<K: PathType>(r_values: &mut Stack, var: VarAsm) -> anyhow::Result<MVar<K>> {
+        let mut subscripts = vec![];
+        for _ in 0..var.subscripts {
+            subscripts.push(r_values.pop_val()?);
+        }
+        subscripts.reverse();
+        Ok(MVar::new(var.name, K::new(subscripts.iter()).unwrap()))
+    }
+    pub fn var_asm(
+        asm: VarAsm,
+        stack: &mut Stack,
+        symbol_table: &mut SymbolTable,
+    ) -> anyhow::Result<()> {
+        match asm.kind {
+            Kind::Eval => {
+                let var = Self::build_var(stack, asm)?;
+                let val = symbol_table.get(&var).unwrap_or_default();
+                stack.push_val(val);
+            }
+            Kind::Var => {
+                let l_value = Self::build_var(stack, asm)?;
+                stack.push_var(l_value);
+            }
+            Kind::Bound => {
+                let bound = Self::build_var(stack, asm)?;
+                stack.push_bound(bound);
+            }
+        }
+        Ok(())
+    }
 }
