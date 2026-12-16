@@ -1,24 +1,13 @@
-use crate::{
-    Compile, StackAssembally,
-    byte_code::ByteCode,
-    runtime::{Job, Stack, TEMP},
-};
 use ir::{
     Variable,
     variable::{Env, GlobleIdent, VariableType},
 };
-use serde::{Deserialize, Serialize};
-use symbol_table::{Ident, MVar, SymbolTable, key::PathType};
 use value::Value;
 
-#[derive(Debug, Deserialize, Serialize, Clone, Copy)]
-pub enum Kind {
-    Eval,
-    Var,
-    Bound,
-}
+use crate::{Compile, StackAssembally, byte_code::ByteCode, runtime::TEMP};
 
-pub enum VarCodes {
+use super::{Kind, VarAsm};
+enum VarCodes {
     Named = 0,
     //Global
     Global = 128,
@@ -130,55 +119,5 @@ impl Compile for Variable {
         } else {
             old_encoding()
         }
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct VarAsm {
-    kind: Kind,
-    name: Ident,
-    subscripts: usize,
-}
-
-impl std::fmt::Display for VarAsm {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.kind {
-            Kind::Eval => write!(f, "VarE"),
-            Kind::Var => write!(f, "VarC"),
-            Kind::Bound => write!(f, "VarB"),
-        }
-    }
-}
-
-impl<'a> Job<'a> {
-    fn build_var<K: PathType>(r_values: &mut Stack, var: VarAsm) -> anyhow::Result<MVar<K>> {
-        let mut subscripts = vec![];
-        for _ in 0..var.subscripts {
-            subscripts.push(r_values.pop_val()?);
-        }
-        subscripts.reverse();
-        Ok(MVar::new(var.name, K::new(subscripts.iter()).unwrap()))
-    }
-    pub fn var_asm(
-        asm: VarAsm,
-        stack: &mut Stack,
-        symbol_table: &mut SymbolTable,
-    ) -> anyhow::Result<()> {
-        match asm.kind {
-            Kind::Eval => {
-                let var = Self::build_var(stack, asm)?;
-                let val = symbol_table.get(&var).unwrap_or_default();
-                stack.push_val(val);
-            }
-            Kind::Var => {
-                let l_value = Self::build_var(stack, asm)?;
-                stack.push_var(l_value);
-            }
-            Kind::Bound => {
-                let bound = Self::build_var(stack, asm)?;
-                stack.push_bound(bound);
-            }
-        }
-        Ok(())
     }
 }
