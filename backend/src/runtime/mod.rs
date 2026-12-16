@@ -434,30 +434,9 @@ impl<'a> Job<'a> {
                             NewKind::Exclusive => self.symbol_table.new_all_but(vars).unwrap(),
                         }
                     }
-                    StackAssembally::FunctionCodes(function) => match function {
-                        FunctionCodes::Data => {
-                            let var = self.stack.pop_var();
-                            let data = self.symbol_table.data(&var);
-                            self.stack.push_val(data.into());
-                        }
-                        FunctionCodes::Order(kind) => {
-                            let direction = match kind {
-                                Kind1Optional::Default => Direction::Forward,
-                                Kind1Optional::One => {
-                                    let direction = self.stack.pop_val()?;
-                                    if direction == Value::from_str("-1").unwrap() {
-                                        Direction::Backward
-                                    } else {
-                                        Direction::Forward
-                                    }
-                                }
-                            };
-                            let var = self.stack.pop_bound();
-                            let order = self.symbol_table.order(&var, direction);
-                            self.stack.push_val(order.unwrap_or_default());
-                        }
-                        _ => todo!("not yet supported"),
-                    },
+                    StackAssembally::FunctionCodes(function) => {
+                        Self::fn_intrinsic_asm(function, &mut self.stack, &mut self.symbol_table)?
+                    }
                     StackAssembally::ArgmentCodes(argment_codes) => {
                         match argment_codes {
                             ArgmentCodes::VarUndefined => {
