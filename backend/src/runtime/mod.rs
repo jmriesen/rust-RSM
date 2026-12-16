@@ -1,7 +1,7 @@
 use crate::{
     commands::{
         r#do::DoArgLess,
-        r#for::{ForEnd, ForFrame, ForMetaData, ForParameterType},
+        r#for::{ForAsm, ForFrame},
         r#if::IfElse,
         kill::KillInstruction,
         new::NewStackAsm,
@@ -21,7 +21,6 @@ use crate::{
     },
     variable::{BuildVarInstructions, LoadVar, PushVar, PushVarArg},
 };
-use anyhow::Context;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -160,9 +159,7 @@ StackAssembally! {
     EndLine,
     StartLine,
     EndCommand,
-    ForMetaData,
-    ForParameterType,
-    ForEnd,
+    ForAsm,
     NoOpCode,
     IfElse,
     KillInstruction,
@@ -191,9 +188,7 @@ impl std::fmt::Display for StackAssembally {
             StackAssembally::PushVarArg(_) => write!(f, "PushVarArg"),
             StackAssembally::SetCodes(_) => write!(f, "Set"),
             StackAssembally::WriteCodes(_) => write!(f, "Write"),
-            StackAssembally::ForMetaData(_) => write!(f, "For("),
-            StackAssembally::ForParameterType(_) => write!(f, "ForType"),
-            StackAssembally::ForEnd(_) => write!(f, ")For"),
+            StackAssembally::ForAsm(x) => write!(f, "{x}"),
             StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
             StackAssembally::EndCommand(_) => write!(f, "*"),
             StackAssembally::NoOpCode(_) => write!(f, ""),
@@ -319,31 +314,15 @@ impl<'a> Job<'a> {
                             }
                         }
                     }
-                    StackAssembally::ForMetaData(meta_data) => {
-                        Self::initialize_for_loop(
-                            do_frame.pc.current_location(),
-                            &mut do_frame.for_stack,
-                            &mut self.stack,
-                            meta_data,
-                        );
-                    }
-                    StackAssembally::ForParameterType(r#type) => {
-                        Self::initialize_for_range(
-                            &mut do_frame.for_stack,
-                            r#type,
-                            &mut self.symbol_table,
-                            &mut self.stack,
-                            &mut do_frame.pc,
-                        )?;
-                    }
-                    StackAssembally::ForEnd(_for_end) => {
-                        Self::loop_condition_check_slash_increment(
-                            &mut do_frame.for_stack,
-                            &mut self.symbol_table,
-                            &mut do_frame.pc,
-                            &mut self.error,
-                        );
-                    }
+                    StackAssembally::ForAsm(asm) => Self::for_asm(
+                        asm,
+                        &mut self.stack,
+                        &mut do_frame.for_stack,
+                        &mut do_frame.pc,
+                        &mut self.symbol_table,
+                        &mut self.error,
+                    )?,
+
                     StackAssembally::NoOpCode(_no_op_code) => {}
                     StackAssembally::LoadVar(load_var) => {
                         let var = Self::build_var(&mut self.stack, load_var.var)?;
@@ -506,7 +485,7 @@ impl<'a> Job<'a> {
         error: &mut Option<MumpsRuntimeError>,
     ) {
         if !for_stack.is_empty() {
-            Self::loop_condition_check_slash_increment(for_stack, symbol_table, pc, error);
+            Self::check_condition_and_increment(for_stack, symbol_table, pc, error);
         } else {
             pc.advance_to_next_line();
         }

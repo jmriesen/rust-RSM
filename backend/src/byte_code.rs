@@ -57,6 +57,7 @@ impl ByteCode {
     pub fn push_asm(&mut self, asm: impl Into<StackAssembally>) {
         self.0.push(asm.into());
     }
+
     pub fn len(&self) -> usize {
         self.0.len()
     }
