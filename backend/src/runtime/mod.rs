@@ -501,12 +501,7 @@ mod test {
                 compile_routine(source),
             )
         }));
-        /*
-                for (name, routine) in &source {
-                    println!("{name}");
-                    println!("{routine}");
-                }
-        */
+
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
             &source,
