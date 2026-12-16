@@ -2,7 +2,7 @@ use crate::{Compile, runtime::StackAssembally};
 use ir::commands::set::Set;
 use serde::{Deserialize, Serialize};
 
-use crate::{byte_code::ByteCode, expression::ExpressionContext, variable::VarContext};
+use crate::{byte_code::ByteCode, expression::ExpressionContext, variable::Kind};
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
 pub enum SetCodes {
     Var,
@@ -14,7 +14,7 @@ impl Compile for Set {
     type Context = ();
     fn compile(&self, comp: &mut ByteCode, _: &()) {
         self.value.compile(comp, &ExpressionContext::Eval);
-        self.variable.compile(comp, &VarContext::Build);
+        self.variable.compile(comp, &Kind::Var);
         comp.push_asm(StackAssembally::SetCodes(SetCodes::Var));
     }
 }

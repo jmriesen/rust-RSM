@@ -7,8 +7,7 @@ use symbol_table::Ident;
 
 use super::Compile;
 use crate::{
-    byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
-    variable::VarContext,
+    byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally, variable::Kind,
 };
 
 #[derive(Clone, Copy)]
@@ -39,7 +38,7 @@ impl Compile for ExtrinsicFunction {
                     comp.push_asm(StackAssembally::ArgmentCodes(ArgmentCodes::VarUndefined))
                 }
                 Args::ByRef(variable) => {
-                    variable.compile(comp, &VarContext::Build);
+                    variable.compile(comp, &Kind::Var);
                     comp.push_asm(StackAssembally::ArgmentCodes(ArgmentCodes::ByRef))
                 }
                 Args::Expression(expression) => expression.compile(comp, &ExpressionContext::Eval),

@@ -1,51 +1,18 @@
+use super::{FunctionCodes, Kind1Optional};
 use crate::{
-    Compile,
-    byte_code::{ByteCode, JumpOffset},
+    ByteCode, Compile,
+    byte_code::JumpOffset,
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
-    runtime::{StackAssembally, TEMP},
-    variable::VarContext,
+    runtime::TEMP,
+    variable::Kind,
 };
 use ir::{
     Expression, IntrinsicFunction,
     expression::NumberLiteral,
     intrinsic_functions::{Function, SelectTerm, VarFunction},
 };
-use serde::{Deserialize, Serialize};
 use value::Value;
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
-pub enum Kind1Optional {
-    Default,
-    One,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
-pub enum FunctionCodes {
-    Char(u8),
-    View,
-    Ascii,
-    Extract,
-    Find,
-    Fnumber,
-    Justify,
-    Length,
-    Piece,
-    Random,
-    Reverse,
-    Stack,
-    Text,
-    Translate,
-    //Var functions
-    QLength,
-    QSubscript,
-    Data,
-    Get,
-    Increment,
-    Name,
-    Order(Kind1Optional),
-    Query,
-}
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED, OPTIONAL> {
     type Context = FunctionCodes;
@@ -60,7 +27,7 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
 }
 
 impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for VarFunction<REQUIRED, OPTIONAL> {
-    type Context = (VarContext, FunctionCodes);
+    type Context = (Kind, FunctionCodes);
     fn compile(&self, comp: &mut ByteCode, (context, fn_code_base): &Self::Context) {
         self.variable.compile(comp, context);
         self.function.compile(comp, fn_code_base);
@@ -83,27 +50,27 @@ impl Compile for IntrinsicFunction {
 
                 // Error could not find case.
                 let mut tail = ByteCode::new();
-                tail.push_asm(StackAssembally::TEMP(TEMP(ERROR_CODE_OP)));
+                tail.push_asm(TEMP(ERROR_CODE_OP));
                 let errm4 = (-(NO_TRUE_CONDITION_IN_SELECT)).to_le_bytes();
 
                 for i in errm4 {
-                    tail.push_asm(StackAssembally::TEMP(TEMP(i)));
+                    tail.push_asm(TEMP(i));
                 }
                 // Nth -> (N-1)th, (N-2)th, ext
                 for SelectTerm { condition, value } in terms.iter().rev() {
                     let mut body = ByteCode::new();
                     value.compile(&mut body, &ExpressionContext::Eval);
-                    body.push_asm(StackAssembally::Jump(Jump {
+                    body.push_asm(Jump {
                         r#type: JumpCodes::Unconditional,
                         target: JumpOffset(tail.len() as i16),
-                    }));
+                    });
 
                     let mut term = ByteCode::new();
                     condition.compile(&mut term, &ExpressionContext::Eval);
-                    term.push_asm(StackAssembally::Jump(Jump {
+                    term.push_asm(Jump {
                         r#type: JumpCodes::Conditional,
                         target: JumpOffset(body.len() as i16),
-                    }));
+                    });
                     term.append(body);
                     term.append(tail);
                     tail = term;
@@ -148,27 +115,27 @@ impl Compile for IntrinsicFunction {
                 function.compile(comp, &(FunctionCodes::Translate))
             }
             IntrinsicFunction::QLength(function) => {
-                function.compile(comp, &(VarContext::Eval, FunctionCodes::QLength))
+                function.compile(comp, &(Kind::Eval, FunctionCodes::QLength))
             }
             IntrinsicFunction::QSubscript(function) => {
-                function.compile(comp, &(VarContext::Eval, FunctionCodes::QSubscript))
+                function.compile(comp, &(Kind::Eval, FunctionCodes::QSubscript))
             }
             IntrinsicFunction::Data(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Data))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Data))
             }
             IntrinsicFunction::Get(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Get))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Get))
             }
             IntrinsicFunction::Increment(function) => {
-                function.compile(comp, &(VarContext::Build, FunctionCodes::Increment))
+                function.compile(comp, &(Kind::Var, FunctionCodes::Increment))
             }
             IntrinsicFunction::Name(function) => {
-                function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Name))
+                function.compile(comp, &(Kind::Bound, FunctionCodes::Name))
             }
             IntrinsicFunction::Order(function) => function.compile(
                 comp,
                 &(
-                    VarContext::BuildNullable,
+                    Kind::Bound,
                     FunctionCodes::Order(
                         match function
                             .function
@@ -185,7 +152,7 @@ impl Compile for IntrinsicFunction {
                 ),
             ),
             IntrinsicFunction::Query(function) => {
-                function.compile(comp, &(VarContext::BuildNullable, FunctionCodes::Query))
+                function.compile(comp, &(Kind::Bound, FunctionCodes::Query))
             }
             IntrinsicFunction::Next(function) => {
                 //Next is just an Order with a hard coded argument
@@ -204,38 +171,5 @@ impl Compile for IntrinsicFunction {
                 .compile(comp, &());
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use ir::{Expression, expression::StringLiteral};
-
-    use crate::{Compile, byte_code};
-
-    use super::IntrinsicFunction;
-
-    fn exps() -> std::iter::Repeat<Expression> {
-        let exps = std::iter::repeat(Expression::String(ir::Spanned {
-            inner: StringLiteral("0".parse().unwrap()),
-            span: (0..0).into(),
-        }));
-        exps
-    }
-    #[test]
-    #[should_panic]
-    fn max_number_of_args_pluse_1() {
-        IntrinsicFunction::Char {
-            args: exps().take(255).collect(),
-        }
-        .compile(&mut byte_code::ByteCode::new(), &());
-    }
-
-    #[test]
-    fn max_number_of_args() {
-        IntrinsicFunction::Char {
-            args: exps().take(254).collect(),
-        }
-        .compile(&mut byte_code::ByteCode::new(), &());
     }
 }

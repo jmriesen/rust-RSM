@@ -1,6 +1,6 @@
 use extrinsic_function::ExtrinsicFunctionContext;
 use ir::Expression;
-use variable::VarContext;
+use variable::Kind;
 
 use crate::{
     byte_code::ByteCode,
@@ -23,7 +23,7 @@ impl Compile for Expression {
         match self {
             E::Number(num) => comp.push_asm(Asm::Value(num.inner.0.clone().into())),
             E::String(value) => comp.push_asm(&value.inner.0),
-            E::Variable(var) => var.compile(comp, &VarContext::Eval),
+            E::Variable(var) => var.compile(comp, &Kind::Eval),
             E::IntrinsicVar(var) => comp.push_asm(var),
             E::InderectExpression(exp) => {
                 exp.compile(comp, &ExpressionContext::Eval);

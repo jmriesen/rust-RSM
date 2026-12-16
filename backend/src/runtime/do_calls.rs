@@ -12,8 +12,8 @@ use crate::{
     extrinsic_function::ExtrinsicFunctionCall,
     routine::CompiledRoutine,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, RuntimeError, StackValue, program_counter::ProgramCounter,
-        stack::Stack,
+        DoFrame, Job, MAX_DO_FRAMES, MumpsRuntimeError, RuntimeError, StackValue,
+        program_counter::ProgramCounter, stack::Stack,
     },
 };
 
@@ -43,7 +43,8 @@ fn build_arguments(
 ) -> Result<Vec<(Ident, StackValue)>, RuntimeError> {
     let parameter_list_defined = parameters.is_some();
 
-    let arguments_passed = from_fn(|| Some(stack.pop())).take(number_of_arguments_passed as usize);
+    let arguments_passed =
+        from_fn(|| Some(stack.pop().unwrap())).take(number_of_arguments_passed as usize);
 
     let expected_numb_parameters = parameters.as_ref().map(|x| x.len()).unwrap_or(0);
     let num_missing_arguments =
@@ -55,9 +56,9 @@ fn build_arguments(
             //Pulling off arguments that were passed.
         }
         if parameter_list_defined {
-            Err(RuntimeError::ToManyArgumentsPassed)
+            Err(MumpsRuntimeError::ToManyArgumentsPassed.into())
         } else {
-            Err(RuntimeError::NoParameterListDefined)
+            Err(MumpsRuntimeError::NoParameterListDefined.into())
         }
     } else {
         let arguments = parameters
@@ -81,14 +82,14 @@ pub fn push_do_frame<'a>(
     pc: ProgramCounter<'a>,
     arguments: Vec<(Ident, StackValue)>,
     kind: DoFrameKind,
-) -> Result<(), RuntimeError> {
+) -> Result<(), MumpsRuntimeError> {
     if kind == DoFrameKind::DoArgLess {
         // DoArgLess by their vary nature can't have arguments.
         // If this is ever tripped then there is a bug in the interpreter.
         assert_eq!(arguments, vec![])
     }
     if stack.len() >= MAX_DO_FRAMES {
-        Err(RuntimeError::DoStackOverflow)
+        Err(MumpsRuntimeError::DoStackOverflow)
     } else {
         symbol_table.push_new_frame();
         stack.push(DoFrame {
@@ -112,7 +113,7 @@ pub fn push_do_frame<'a>(
 fn initialize_arguments(
     symbol_table: &mut SymbolTable,
     arguments: Vec<(Ident, StackValue)>,
-) -> Result<(), RuntimeError> {
+) -> Result<(), MumpsRuntimeError> {
     Ok(for (var, value) in arguments {
         match value {
             StackValue::Value(value) => {
@@ -121,7 +122,7 @@ fn initialize_arguments(
             }
             StackValue::Var(mvar) => {
                 can_be_passed_by_reference(&mvar)
-                    .ok_or(RuntimeError::CommandSyntaxError)
+                    .ok_or(MumpsRuntimeError::CommandSyntaxError)
                     .expect("Parser should have caught this error.");
                 symbol_table.connect_and_new(mvar.name, var)?;
             }
@@ -180,7 +181,7 @@ impl<'a> Job<'a> {
                 stack.push_val(Value::empty());
             }
             Err(QuitExitErrors::ExpectedArgumentLess) => {
-                stack.pop_val();
+                stack.pop_val().unwrap();
             }
         }
         result
@@ -196,14 +197,14 @@ impl<'a> Job<'a> {
         let routine = if let Some(routine) = call.routine {
             workspace
                 .get(&routine)
-                .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)
+                .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)
         } else {
             Ok(call_stack.last().unwrap().routine)
         }?;
 
         let (pc, parameters) = routine
             .tag(call.tag.as_ref())
-            .ok_or(RuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
+            .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
         let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
         push_do_frame(
             routine,
@@ -216,6 +217,7 @@ impl<'a> Job<'a> {
             } else {
                 DoFrameKind::Do
             },
-        )
+        )?;
+        Ok(())
     }
 }

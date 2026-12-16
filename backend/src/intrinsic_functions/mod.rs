@@ -1,0 +1,67 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum Kind1Optional {
+    Default,
+    One,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug)]
+pub enum FunctionCodes {
+    Char(u8),
+    View,
+    Ascii,
+    Extract,
+    Find,
+    Fnumber,
+    Justify,
+    Length,
+    Piece,
+    Random,
+    Reverse,
+    Stack,
+    Text,
+    Translate,
+    //Var functions
+    QLength,
+    QSubscript,
+    Data,
+    Get,
+    Increment,
+    Name,
+    Order(Kind1Optional),
+    Query,
+}
+mod compile;
+mod runtime;
+
+#[cfg(test)]
+mod test {
+    use ir::{Expression, IntrinsicFunction, expression::StringLiteral};
+
+    use crate::{Compile, byte_code};
+
+    fn exps() -> std::iter::Repeat<Expression> {
+        let exps = std::iter::repeat(Expression::String(ir::Spanned {
+            inner: StringLiteral("0".parse().unwrap()),
+            span: (0..0).into(),
+        }));
+        exps
+    }
+    #[test]
+    #[should_panic]
+    fn max_number_of_args_pluse_1() {
+        IntrinsicFunction::Char {
+            args: exps().take(255).collect(),
+        }
+        .compile(&mut byte_code::ByteCode::new(), &());
+    }
+
+    #[test]
+    fn max_number_of_args() {
+        IntrinsicFunction::Char {
+            args: exps().take(254).collect(),
+        }
+        .compile(&mut byte_code::ByteCode::new(), &());
+    }
+}

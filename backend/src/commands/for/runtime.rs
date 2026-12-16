@@ -1,7 +1,7 @@
 use crate::{
     byte_code::Location,
-    commands::r#for::{ForMetaData, ForParameterType},
-    runtime::{Job, RuntimeError, Stack, program_counter::ProgramCounter},
+    commands::r#for::{Arg, ForAsm, MetaData},
+    runtime::{Job, MumpsRuntimeError, Stack, program_counter::ProgramCounter},
 };
 use symbol_table::{MVar, SymbolTable, key::Path};
 use value::{Number, Value};
@@ -20,7 +20,7 @@ type ForParameter = (Value, Option<(Number, Option<Number>)>);
 
 /// State required to track For command iteration.
 #[derive(Debug, PartialEq)]
-pub struct ForArgFrame {
+struct ForArgFrame {
     /// Instructions for calculating/loading the next `Range` Range.
     pc: Location,
     /// The loop variable.
@@ -33,7 +33,7 @@ pub struct ForArgFrame {
 pub struct ForFrame {
     loop_body: Location,
     pub r#break: Location,
-    pub args_frame: Option<ForArgFrame>, //TODO: Direction
+    args_frame: Option<ForArgFrame>, //TODO: Direction
 }
 
 impl ForFrame {
@@ -50,24 +50,24 @@ impl ForFrame {
 }
 
 impl<'a> Job<'a> {
-    pub(crate) fn initialize_for_loop(
+    fn set_up_loop(
         current_location: Location,
         for_stack: &mut Vec<ForFrame>,
         stack: &mut Stack,
-        for_meta_data: ForMetaData,
+        for_meta_data: MetaData,
     ) {
-        let ForMetaData {
+        let MetaData {
             loop_body,
             r#break,
             kind,
         } = for_meta_data;
         let args = match kind {
-            super::ForStart::Arguments => Some(ForArgFrame {
+            super::Kind::Arguments => Some(ForArgFrame {
                 pc: current_location,
                 var: stack.pop_var(),
                 current_range: None,
             }),
-            super::ForStart::ArgumentLess => None,
+            super::Kind::ArgumentLess => None,
         };
 
         let new_frame = ForFrame {
@@ -79,31 +79,31 @@ impl<'a> Job<'a> {
         for_stack.push(new_frame);
     }
 
-    pub(crate) fn initialize_for_range(
+    fn set_up_arg(
         for_stack: &mut Vec<ForFrame>,
-        r#type: ForParameterType,
+        r#type: Arg,
         symbol_table: &mut SymbolTable,
         stack: &mut Stack,
         pc: &mut ProgramCounter<'_>,
-    ) {
+    ) -> anyhow::Result<()> {
         let mut frame = for_stack.last_mut();
         let frame = frame.as_mut().unwrap();
         let new_range = match r#type {
-            ForParameterType::Value => (stack.pop_val(), None),
+            Arg::Value => (stack.pop_val()?, None),
             //NOTE: if using a range (bounded/unbounded) the initial value is always converted into a
             //number first.
-            ForParameterType::Unbounded => {
-                let increment = Number::from(stack.pop_val());
+            Arg::Unbounded => {
+                let increment = Number::from(stack.pop_val()?);
                 (
-                    Number::from(stack.pop_val()).into(),
+                    Number::from(stack.pop_val()?).into(),
                     Some((increment, None)),
                 )
             }
-            ForParameterType::Bounded => {
-                let end = Number::from(stack.pop_val());
-                let increment = Number::from(stack.pop_val());
+            Arg::Bounded => {
+                let end = Number::from(stack.pop_val()?);
+                let increment = Number::from(stack.pop_val()?);
                 (
-                    Number::from(stack.pop_val()).into(),
+                    Number::from(stack.pop_val()?).into(),
                     Some((increment, Some(end))),
                 )
             }
@@ -134,13 +134,14 @@ impl<'a> Job<'a> {
             Behavior::Continue
         }
         .apply(for_stack, pc);
+        Ok(())
     }
 
-    pub(crate) fn loop_condition_check_slash_increment(
+    pub(crate) fn check_condition_and_increment(
         for_stack: &mut Vec<ForFrame>,
         symbol_table: &mut SymbolTable,
         pc: &mut ProgramCounter<'_>,
-        error: &mut Option<RuntimeError>,
+        error: &mut Option<MumpsRuntimeError>,
     ) {
         let for_frame = for_stack.last().unwrap();
         let behavior: Behavior = if let Some(args) = &for_frame.args_frame {
@@ -165,7 +166,7 @@ impl<'a> Job<'a> {
                         Behavior::CheckForMoreArgs
                     }
                 } else {
-                    *error = Some(RuntimeError::UndefinedIndexVariable);
+                    *error = Some(MumpsRuntimeError::UndefinedIndexVariable);
                     Behavior::Error
                 }
             } else {
@@ -176,6 +177,28 @@ impl<'a> Job<'a> {
         };
 
         behavior.apply(for_stack, pc);
+    }
+
+    pub(crate) fn for_asm(
+        asm: ForAsm,
+        stack: &mut Stack,
+        for_stack: &mut Vec<ForFrame>,
+        pc: &mut ProgramCounter<'_>,
+        symbol_table: &mut SymbolTable,
+        error: &mut Option<MumpsRuntimeError>,
+    ) -> anyhow::Result<()> {
+        match asm {
+            ForAsm::MetaData(meta_data) => {
+                Self::set_up_loop(pc.current_location(), for_stack, stack, meta_data);
+            }
+            ForAsm::Arg(r#type) => {
+                Self::set_up_arg(for_stack, r#type, symbol_table, stack, pc)?;
+            }
+            ForAsm::End(_) => {
+                Self::check_condition_and_increment(for_stack, symbol_table, pc, error);
+            }
+        }
+        Ok(())
     }
 }
 /// Represents the end states that we could arrive at after checking the loop condition.

@@ -1,20 +1,12 @@
+use super::{Kind, VarAsm};
 use crate::{Compile, StackAssembally, byte_code::ByteCode, runtime::TEMP};
 use ir::{
     Variable,
     variable::{Env, GlobleIdent, VariableType},
 };
-use serde::{Deserialize, Serialize};
-use symbol_table::Ident;
 use value::Value;
 
-#[derive(Clone, Copy)]
-pub enum VarContext {
-    Eval = 61_isize,
-    Build = 62_isize,
-    BuildNullable = 63_isize,
-}
-
-pub enum VarCodes {
+enum VarCodes {
     Named = 0,
     //Global
     Global = 128,
@@ -26,11 +18,11 @@ pub enum VarCodes {
 
 const INDIRECT_VAR: u8 = 66;
 impl Compile for Variable {
-    type Context = VarContext;
+    type Context = Kind;
     //Remove this eventually, currently required since the new encoding is technically redundant.
     //However I want to move towards the new encoding in general.
     #[cfg_attr(test, mutants::skip)]
-    fn compile(&self, comp: &mut ByteCode, context: &VarContext) {
+    fn compile(&self, comp: &mut ByteCode, context: &Kind) {
         use crate::expression::ExpressionContext;
         use VariableType as E;
         match &self.var_type {
@@ -113,39 +105,18 @@ impl Compile for Variable {
         {
             let name = symbol_table::Ident::try_from(name.0.as_str()).unwrap();
 
-            let var = BuildVarInstructions {
+            comp.push_asm(VarAsm {
                 name,
                 //"Only supporting named variables right now."),
                 subscripts: self.subscripts.len(),
-            };
-            match context {
-                VarContext::Eval => comp.push_asm(LoadVar { var }),
-                VarContext::Build => comp.push_asm(PushVar { var }),
-                VarContext::BuildNullable => comp.push_asm(PushVarArg { var }),
-            }
+                kind: match context {
+                    Kind::Eval => Kind::Eval,
+                    Kind::Var => Kind::Var,
+                    Kind::Bound => Kind::Bound,
+                },
+            });
         } else {
             old_encoding()
         }
     }
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct BuildVarInstructions {
-    pub name: Ident,
-    pub subscripts: usize,
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct LoadVar {
-    pub var: BuildVarInstructions,
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct PushVar {
-    pub var: BuildVarInstructions,
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct PushVarArg {
-    pub var: BuildVarInstructions,
 }

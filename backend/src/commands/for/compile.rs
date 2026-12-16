@@ -1,34 +1,13 @@
 use ir::commands::r#for::{For, ForKind};
-use serde::{Deserialize, Serialize};
 
 use crate::{
     Compile,
     byte_code::{ByteCode, JumpOffset},
+    commands::r#for::{Arg, End, ForAsm, Kind, MetaData},
     expression::ExpressionContext,
     runtime::{EndCommand, NoOpCode},
-    variable::VarContext,
+    variable::Kind as VarKind,
 };
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
-pub enum ForParameterType {
-    Value,
-    Unbounded,
-    Bounded,
-}
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
-pub enum ForStart {
-    ArgumentLess,
-    // NOTE: Same as VarContext::For IMPORTANT
-    Arguments,
-}
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
-pub struct ForEnd;
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct ForMetaData {
-    pub loop_body: JumpOffset,
-    pub r#break: JumpOffset,
-    pub kind: ForStart,
-}
 
 impl Compile for For {
     type Context = ();
@@ -42,7 +21,7 @@ impl Compile for For {
         //Inserting an extra `EndCommand` command (probably not needed)
         loop_body_byte_code.push_asm(EndCommand);
         //Insert end off loop logic
-        loop_body_byte_code.push_asm(ForEnd);
+        loop_body_byte_code.push_asm(ForAsm::End(End));
 
         // Arguments
         let mut args_byte_code = ByteCode::new();
@@ -51,7 +30,7 @@ impl Compile for For {
                 variable,
                 arguments,
             } => {
-                variable.compile(bite_code, &VarContext::Build);
+                variable.compile(bite_code, &VarKind::Var);
                 //-----
                 for range in arguments {
                     range
@@ -66,23 +45,23 @@ impl Compile for For {
                         }
                     }
 
-                    args_byte_code.push_asm(match range.increment_end {
-                        None => ForParameterType::Value,
-                        Some((_, None)) => ForParameterType::Unbounded,
-                        Some((_, Some(_))) => ForParameterType::Bounded,
-                    });
+                    args_byte_code.push_asm(ForAsm::from(match range.increment_end {
+                        None => Arg::Value,
+                        Some((_, None)) => Arg::Unbounded,
+                        Some((_, Some(_))) => Arg::Bounded,
+                    }));
                 }
             }
             ForKind::Infinite => {}
         }
-        bite_code.push_asm(ForMetaData {
+        bite_code.push_asm(ForAsm::from(MetaData {
             loop_body: JumpOffset(args_byte_code.len() as i16),
             r#break: JumpOffset(args_byte_code.len() as i16 + loop_body_byte_code.len() as i16),
             kind: match self.kind {
-                ForKind::Infinite => ForStart::ArgumentLess,
-                ForKind::VarLoop { .. } => ForStart::Arguments,
+                ForKind::Infinite => Kind::ArgumentLess,
+                ForKind::VarLoop { .. } => Kind::Arguments,
             },
-        });
+        }));
         bite_code.append(args_byte_code);
         bite_code.append(loop_body_byte_code);
 

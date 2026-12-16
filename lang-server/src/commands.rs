@@ -71,7 +71,8 @@ impl Commands {
                                 Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
                                 &source,
                             );
-                            job.run();
+                            //NOTE: We don't have a good way of displaying this right now.
+                            let _ = job.run();
                             job.buffer.clone()
                         }
                         Err(errs) => {

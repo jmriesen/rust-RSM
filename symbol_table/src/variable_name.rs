@@ -92,6 +92,7 @@ impl TryFrom<&str> for Ident {
     }
 }
 
+#[cfg_attr(test, mutants::skip)]
 impl fmt::Display for Ident {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", std::str::from_utf8(&self.0[..]).unwrap())
