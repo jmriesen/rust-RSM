@@ -1,0 +1,24 @@
+---Routine entry:
+ ; Based off M[UMPS] By Example written by Ed de Moel
+ s A(-34)=""
+ s A(-4)=""
+ s A(-3)=""
+ s A(-2)=""
+ s A(2)=""
+ s A(3,1)=""
+ s A(3,2)=""
+ s A(3,10,3)=""
+ s A(4)=""
+ s A(34)=""
+ s A("-5A")=""
+ s A("5A")=""
+ s A("A")=""
+ s A("AB")=""
+ s A("AD")=""
+ s A("B")=""
+ ;
+ Set REF="A"
+ For I=1:1:20 Set REF=$Query(@REF) Write " ",REF
+
+---Output:
+A(–34) A(–4) A(–3) A(–2) A(2) A(3) A(3,1) A(3,2) A(3,10) A(3,10,3) A(4) A(34) A("–5A") A("5A") A("A") A("AB") A("AD) A(B")  A(–34)
