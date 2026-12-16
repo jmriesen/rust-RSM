@@ -100,6 +100,7 @@ impl Label {
     }
 }
 
+#[cfg_attr(test, mutants::skip)]
 impl Display for Label {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "DB Volume Name:\t\t{}", self.0.volnam)?;

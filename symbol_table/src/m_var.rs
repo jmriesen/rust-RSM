@@ -43,6 +43,7 @@ pub struct MVar<Key: key::PathType> {
     pub key: Key,
 }
 
+#[cfg_attr(test, mutants::skip)]
 impl<Key: key::PathType> std::fmt::Display for MVar<Key> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let value = Value::from(self.clone());

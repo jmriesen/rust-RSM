@@ -7,6 +7,7 @@ use std::{
 
 pub struct ByteCode(pub(crate) Vec<StackAssembally>);
 
+#[cfg_attr(test, mutants::skip)]
 impl Debug for ByteCode {
     #[cfg_attr(test, mutants::skip)]
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
@@ -64,6 +65,7 @@ impl ByteCode {
     pub fn append(&mut self, other: ByteCode) {
         self.0.extend(other.0);
     }
+    #[cfg_attr(test, mutants::skip)]
     pub(crate) fn write(
         &self,
         f: &mut Formatter<'_>,

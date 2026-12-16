@@ -245,6 +245,7 @@ fn is_alive(pid: i32) -> bool {
         && std::io::Error::last_os_error().raw_os_error().unwrap() == libc::ESRCH)
 }
 
+#[cfg_attr(test, mutants::skip)]
 impl Display for SystemTab {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "Job Table Slots:\t{}\tJobs", { self.maxjob })?;

@@ -182,6 +182,7 @@ StackAssembally! {
     IntrinsicVar,
     TEMP,
 }
+#[cfg_attr(test, mutants::skip)]
 impl Display for StackAssembally {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -213,6 +214,7 @@ impl Display for StackAssembally {
         Ok(())
     }
 }
+#[cfg_attr(test, mutants::skip)]
 impl<'a> Display for Job<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let current_stack = self

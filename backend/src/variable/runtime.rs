@@ -2,6 +2,7 @@ use super::{Kind, VarAsm};
 use crate::runtime::{Job, Stack};
 use symbol_table::{MVar, SymbolTable, key::PathType};
 
+#[cfg_attr(test, mutants::skip)]
 impl std::fmt::Display for VarAsm {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.kind {

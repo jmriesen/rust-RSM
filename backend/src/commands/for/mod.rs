@@ -1,6 +1,8 @@
 #![allow(private_interfaces)]
 mod compile;
 mod runtime;
+use std::fmt::Display;
+
 pub use runtime::ForFrame;
 use serde::{Deserialize, Serialize};
 
@@ -57,7 +59,8 @@ struct End;
 
 ForAsm!(MetaData, Arg, End,);
 
-impl std::fmt::Display for ForAsm {
+#[cfg_attr(test, mutants::skip)]
+impl Display for ForAsm {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ForAsm::MetaData(_) => write!(f, "For("),

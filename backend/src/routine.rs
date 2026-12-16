@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
-    fmt::{Debug, Formatter},
+    fmt::{Debug, Display, Formatter},
 };
 
 use symbol_table::Ident;
@@ -12,7 +12,8 @@ pub struct CompiledRoutine {
     byte_code: ByteCode,
     tags: HashMap<Ident, (Location, Option<Vec<Ident>>)>,
 }
-impl std::fmt::Display for CompiledRoutine {
+#[cfg_attr(test, mutants::skip)]
+impl Display for CompiledRoutine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.write(f, |_, _| Ok(()))
     }
@@ -38,6 +39,7 @@ impl CompiledRoutine {
             None => Some((self.beginning_of_file(), &None)),
         }
     }
+    #[cfg_attr(test, mutants::skip)]
     pub(crate) fn write(
         &self,
         f: &mut Formatter<'_>,

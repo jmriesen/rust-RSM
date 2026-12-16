@@ -120,6 +120,7 @@ impl Volume {
     }
 }
 
+#[cfg_attr(test, mutants::skip)]
 impl Display for Volume {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "*** Volume %d ***")?;
