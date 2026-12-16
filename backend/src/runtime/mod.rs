@@ -11,7 +11,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
-    intrinsic_functions::{FunctionCodes, Kind1Optional},
+    intrinsic_functions::FunctionCodes,
     line_info::{EndLine, StartLine},
     operators::{BinaryApply, UnaryApply},
     routine::CompiledRoutine,
@@ -31,10 +31,9 @@ use std::{
     cmp::Ordering,
     collections::HashMap,
     fmt::{Debug, Display},
-    str::FromStr,
 };
 use symbol_table::{
-    CreationError, Direction, Ident, MVar, SymbolTable,
+    CreationError, Ident, MVar, SymbolTable,
     key::{Path, PathBound},
 };
 use thiserror::Error;

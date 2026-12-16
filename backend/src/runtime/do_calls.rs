@@ -181,7 +181,7 @@ impl<'a> Job<'a> {
                 stack.push_val(Value::empty());
             }
             Err(QuitExitErrors::ExpectedArgumentLess) => {
-                stack.pop_val();
+                stack.pop_val().unwrap();
             }
         }
         result
