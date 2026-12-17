@@ -5,13 +5,13 @@ use crate::{
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
     intrinsic_functions::kind1,
-    runtime::{IndirectVar, TEMP},
+    runtime::TEMP,
     variable::Kind,
 };
 use ir::{
     Expression, IntrinsicFunction,
     expression::NumberLiteral,
-    intrinsic_functions::{Function, SelectTerm, VarArg, VarFunction},
+    intrinsic_functions::{Function, SelectTerm, VarFunction},
 };
 use value::Value;
 
@@ -24,20 +24,6 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for Function<REQUIRED
             arg.compile(comp, &ExpressionContext::Eval);
         }
         comp.push_asm(kind);
-    }
-}
-
-impl Compile for VarArg {
-    type Context = Kind;
-
-    fn compile(&self, byte_code: &mut ByteCode, context: &Self::Context) {
-        match self {
-            VarArg::Direct(variable) => variable.compile(byte_code, context),
-            VarArg::Indirect(expression) => {
-                expression.compile(byte_code, &ExpressionContext::Eval);
-                byte_code.push_asm(IndirectVar);
-            }
-        }
     }
 }
 

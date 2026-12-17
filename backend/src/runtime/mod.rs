@@ -1,5 +1,4 @@
 use crate::{
-    ByteCode, Compile,
     commands::{
         r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
@@ -12,6 +11,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
+    indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
     line_info::{EndLine, StartLine},
     operators::{BinaryApply, UnaryApply},
@@ -20,10 +20,9 @@ use crate::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::ProgramCounter,
     },
-    variable::{Kind, VarAsm},
+    variable::VarAsm,
 };
 use anyhow::bail;
-use frontend::parser::Parser;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -67,6 +66,8 @@ pub(crate) enum MumpsRuntimeError {
     DoStackOverflow,
     #[error(transparent)]
     QuitError(#[from] QuitExitErrors),
+    #[error("Expression syntax error")]
+    ExpressionSyntax,
 }
 
 /// Anything that could go wrong during runtime.
@@ -91,7 +92,7 @@ pub(crate) struct DoFrame<'a> {
     //Insert inderecation end of expresstions? or react at end of files.
     //what is behavior of tag and running out of lines of code without quit?
     //Do we insert a "fake quit?"
-    pc: Vec<ProgramCounter<'a>>,
+    pub(crate) pc: Vec<ProgramCounter<'a>>,
     // Metadata for all for loops.
     for_stack: Vec<ForFrame>,
     /// Stores the last result of the most resent if predicate.
@@ -142,9 +143,6 @@ pub struct NoOpCode;
 /// Placeholder instruction.
 /// Used to hold instructions that have not yet been implemented
 pub struct TEMP(pub u8);
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct IndirectVar;
 
 macro_rules! StackAssembally{
     (
@@ -472,21 +470,13 @@ impl<'a> Job<'a> {
                         }
                     }
                     StackAssembally::IndirectVar(_) => {
-                        let string = self.stack.pop_val()?;
-                        let exp_parser = frontend::parser::expression().boxed();
-                        let var_parser = frontend::parser::variable(exp_parser);
-                        //TODO- CLean up error handling.
-                        let ir = var_parser
-                            .parse(core::str::from_utf8(string.content())?)
-                            .into_result()
-                            .map_err(|_| anyhow::anyhow!("mumps parsing error"))?;
-
-                        let mut byte_code = ByteCode::new();
-
-                        ir.compile(&mut byte_code, &Kind::Bound);
-
-                        let pc = ProgramCounter::new_indirect(byte_code);
-                        do_frame.pc.push(pc);
+                        match Self::indrect_asm(&mut self.stack, do_frame) {
+                            Ok(()) => (),
+                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                            Err(RuntimeError::Mumps(runtime_error)) => {
+                                self.error = Some(runtime_error)
+                            }
+                        }
                     }
                 }
             } else {

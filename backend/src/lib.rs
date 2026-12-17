@@ -11,6 +11,7 @@ mod line_info;
 pub mod operators;
 mod routine;
 pub use routine::compile_routine;
+pub mod indirect;
 pub mod runtime;
 pub mod value;
 pub mod variable;
