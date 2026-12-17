@@ -17,8 +17,14 @@ pub struct Function<const REQUIRED: usize, const OPTIONAL: usize> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, derive_visitor::Drive)]
+pub enum VarArg {
+    Direct(Variable),
+    Indirect(Expression),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, derive_visitor::Drive)]
 pub struct VarFunction<const REQUIRED: usize, const OPTIONAL: usize> {
-    pub variable: Spanned<Variable>,
+    pub variable: Spanned<VarArg>,
     pub function: Function<REQUIRED, OPTIONAL>,
 }
 

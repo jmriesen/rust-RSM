@@ -21,11 +21,13 @@ use ir::{
 };
 mod commands;
 mod expression;
+pub use expression::expression;
 mod line;
 mod separated_by;
 mod test_files;
+pub use test_files::{TestFile, test_file};
 mod variable;
-use expression::expression;
+pub use variable::variable;
 
 pub type Extra<'src> = chumsky::extra::Err<Rich<'src, char, SimpleSpan, ParsingError>>;
 
@@ -33,10 +35,9 @@ use crate::{
     ParsingError,
     parser::{
         line::line_parser,
-        variable::{identifier, local_variable_no_subscripts, variable},
+        variable::{identifier, local_variable_no_subscripts},
     },
 };
-pub use test_files::{TestFile, test_file};
 
 pub fn peek<'src, U, B>(item: B) -> AndIs<Empty<&'src str, Extra<'src>>, B, U>
 where

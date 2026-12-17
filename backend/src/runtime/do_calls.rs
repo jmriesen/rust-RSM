@@ -94,7 +94,7 @@ pub fn push_do_frame<'a>(
         symbol_table.push_new_frame();
         stack.push(DoFrame {
             routine,
-            pc,
+            pc:vec![pc],
             for_stack: vec![],
             test: stack.last().is_some_and(|x| x.test),
             kind,
@@ -155,7 +155,7 @@ impl<'a> Job<'a> {
         let kind = do_frame.kind;
 
         let result = if let Some(for_frame) = do_frame.for_stack.pop() {
-            do_frame.pc.jump(for_frame.r#break);
+            do_frame.pc().jump(for_frame.r#break);
             match quit_codes {
                 QuitCodes::WithoutArg => Ok(()),
                 QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),

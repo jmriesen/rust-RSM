@@ -1,4 +1,5 @@
 use crate::{
+    ByteCode, Compile,
     commands::{
         r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
@@ -19,8 +20,10 @@ use crate::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::ProgramCounter,
     },
-    variable::VarAsm,
+    variable::{Kind, VarAsm},
 };
+use anyhow::bail;
+use frontend::parser::Parser;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -79,7 +82,16 @@ pub(crate) enum RuntimeError {
 #[derive(Debug)]
 pub(crate) struct DoFrame<'a> {
     routine: &'a CompiledRoutine,
-    pc: ProgramCounter<'a>,
+    //Dose this become a vec?
+    //Do I disjoint them?
+    //No because I could have for do for
+    //But I need someway to store a pc
+    //Lifetimes are also going to start being a pain.
+    //RC all of the?
+    //Insert inderecation end of expresstions? or react at end of files.
+    //what is behavior of tag and running out of lines of code without quit?
+    //Do we insert a "fake quit?"
+    pc: Vec<ProgramCounter<'a>>,
     // Metadata for all for loops.
     for_stack: Vec<ForFrame>,
     /// Stores the last result of the most resent if predicate.
@@ -90,6 +102,11 @@ pub(crate) struct DoFrame<'a> {
     line_level: u16,
     /// How this frame was started
     kind: DoFrameKind,
+}
+impl<'a> DoFrame<'a> {
+    fn pc(&mut self) -> &mut ProgramCounter<'a> {
+        self.pc.last_mut().unwrap()
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -125,6 +142,9 @@ pub struct NoOpCode;
 /// Placeholder instruction.
 /// Used to hold instructions that have not yet been implemented
 pub struct TEMP(pub u8);
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct IndirectVar;
 
 macro_rules! StackAssembally{
     (
@@ -180,8 +200,12 @@ StackAssembally! {
     ArgmentCodes,
     FunctionCodes,
     IntrinsicVar,
+
+    IndirectVar,
+
     TEMP,
 }
+
 #[cfg_attr(test, mutants::skip)]
 impl Display for StackAssembally {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -209,6 +233,7 @@ impl Display for StackAssembally {
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
             StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
+            StackAssembally::IndirectVar(_) => write!(f, "IndV"),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
         Ok(())
@@ -221,7 +246,7 @@ impl<'a> Display for Job<'a> {
             .call_stack
             .last()
             .expect("Must be a call stack since we did not exit cleanly");
-        let pc_location = current_stack.pc.current_location();
+        let pc_location = current_stack.pc.last().unwrap().current_location();
         current_stack.routine.write(f, |f, location| {
             if location == pc_location {
                 write!(f, "----><-----")?
@@ -258,7 +283,7 @@ impl<'a> Job<'a> {
 
     pub fn run(&mut self) -> anyhow::Result<()> {
         while let Some(do_frame) = self.call_stack.last_mut() {
-            if let Some(instruction) = do_frame.pc.next().cloned() {
+            if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
                         WriteCodes::Bang => self.buffer.push('\n'),
@@ -290,7 +315,7 @@ impl<'a> Job<'a> {
                             }
                             Ordering::Equal => { /*continue*/ }
                             Ordering::Greater => {
-                                do_frame.pc.advance_to_next_line();
+                                do_frame.pc().advance_to_next_line();
                             }
                         }
                     }
@@ -298,7 +323,7 @@ impl<'a> Job<'a> {
                     | StackAssembally::EndCommand(_)
                     | StackAssembally::NoOpCode(_) => {}
                     StackAssembally::DoArgLess(_) => {
-                        let mut pc = do_frame.pc.clone();
+                        let mut pc = do_frame.pc().clone();
                         pc.advance_to_next_line();
                         push_do_frame(
                             do_frame.routine,
@@ -329,7 +354,7 @@ impl<'a> Job<'a> {
                         asm,
                         &mut self.stack,
                         &mut do_frame.for_stack,
-                        &mut do_frame.pc,
+                        &mut do_frame.pc.last_mut().unwrap(),
                         &mut self.symbol_table,
                         &mut self.error,
                     )?,
@@ -344,7 +369,7 @@ impl<'a> Job<'a> {
                         }
                     },
                     StackAssembally::TEMP { .. } => {
-                        panic!("Tried to run unknown stack command")
+                        bail!("Tried to run unknown stack command")
                     }
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
@@ -359,7 +384,7 @@ impl<'a> Job<'a> {
                             Self::exit_line(
                                 &mut do_frame.for_stack,
                                 &mut self.symbol_table,
-                                &mut do_frame.pc,
+                                &mut do_frame.pc.last_mut().unwrap(),
                                 &mut self.error,
                             );
                         };
@@ -402,7 +427,7 @@ impl<'a> Job<'a> {
                             }
                         };
                         if should_jump {
-                            do_frame.pc.jump_offset(jump.target)
+                            do_frame.pc().jump_offset(jump.target)
                         }
                     }
                     StackAssembally::IntrinsicVar(var) => match var {
@@ -446,10 +471,32 @@ impl<'a> Job<'a> {
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
                     }
+                    StackAssembally::IndirectVar(_) => {
+                        let string = self.stack.pop_val()?;
+                        let exp_parser = frontend::parser::expression().boxed();
+                        let var_parser = frontend::parser::variable(exp_parser);
+                        //TODO- CLean up error handling.
+                        let ir = var_parser
+                            .parse(core::str::from_utf8(string.content())?)
+                            .into_result()
+                            .map_err(|_| anyhow::anyhow!("mumps parsing error"))?;
+
+                        let mut byte_code = ByteCode::new();
+
+                        ir.compile(&mut byte_code, &Kind::Bound);
+
+                        let pc = ProgramCounter::new_indirect(byte_code);
+                        do_frame.pc.push(pc);
+                    }
                 }
             } else {
-                self.call_stack.pop();
-                self.symbol_table.pop_new_frame();
+                //Pop the current program counter location.
+                //Note could be multiple if indirection was used.
+                do_frame.pc.pop();
+                if do_frame.pc.is_empty() {
+                    self.call_stack.pop();
+                    self.symbol_table.pop_new_frame();
+                }
             }
         }
         Ok(())

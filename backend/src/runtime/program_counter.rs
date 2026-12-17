@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::{
     ByteCode,
     byte_code::{JumpOffset, Location},
@@ -8,14 +10,20 @@ use crate::{
 /// This **is allowed** to decode partial instructions.
 #[derive(Clone, Debug)]
 pub struct ProgramCounter<'a> {
-    source: &'a [StackAssembally],
+    source: Cow<'a, [StackAssembally]>,
     program_counter: Location,
 }
 
 impl<'a> ProgramCounter<'a> {
     pub fn new(source: &'a ByteCode) -> Self {
         Self {
-            source: &source.0,
+            source: Cow::from(&source.0),
+            program_counter: Location(0),
+        }
+    }
+    pub fn new_indirect(source: ByteCode) -> Self {
+        Self {
+            source: Cow::from(source.0),
             program_counter: Location(0),
         }
     }
