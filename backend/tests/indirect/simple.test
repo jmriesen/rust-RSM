@@ -1,8 +1,5 @@
 ---Routine entry:
- ; Based off M[UMPS] By Example written by Ed de Moel
-
  Set REF="""Not a variable"""
  Write $Query(@REF,-1)
- ;Note this matches RSM and my reading of the 1995 standard.
 ---RuntimeError:
 Expression syntax error

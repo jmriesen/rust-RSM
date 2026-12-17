@@ -84,15 +84,6 @@ pub(crate) enum RuntimeError {
 #[derive(Debug)]
 pub(crate) struct DoFrame<'a> {
     routine: &'a CompiledRoutine,
-    //Dose this become a vec?
-    //Do I disjoint them?
-    //No because I could have for do for
-    //But I need someway to store a pc
-    //Lifetimes are also going to start being a pain.
-    //RC all of the?
-    //Insert inderecation end of expresstions? or react at end of files.
-    //what is behavior of tag and running out of lines of code without quit?
-    //Do we insert a "fake quit?"
     pub(crate) pc: Vec<ProgramCounter<'a>>,
     // Metadata for all for loops.
     for_stack: Vec<ForFrame>,
