@@ -39,22 +39,20 @@ impl<'a> Job<'a> {
                 let order = symbol_table.order(&var, direction);
                 stack.push_val(order.unwrap_or_default());
             }
-            FunctionCodes::Query => {
-                /*
-                                let direction = match kind {
-                                    Kind1Optional::Default => Direction::Forward,
-                                    Kind1Optional::One => {
-                                        let direction = stack.pop_val()?;
-                                        if direction == Value::from_str("-1").unwrap() {
-                                            Direction::Backward
-                                        } else {
-                                            Direction::Forward
-                                        }
-                                    }
-                                };
-                */
+            FunctionCodes::Query(kind) => {
+                let direction = match kind {
+                    Kind1Optional::Default => Direction::Forward,
+                    Kind1Optional::One => {
+                        let direction = stack.pop_val()?;
+                        if direction == Value::from_str("-1").unwrap() {
+                            Direction::Backward
+                        } else {
+                            Direction::Forward
+                        }
+                    }
+                };
                 let var = stack.pop_bound();
-                let query = symbol_table.query(&var, Direction::Forward);
+                let query = symbol_table.query(&var, direction);
                 stack.push_val(query.map_or(Value::empty(), |x| x.to_string().parse().unwrap()));
             }
             _ => todo!("not yet supported"),
