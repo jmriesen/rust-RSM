@@ -10,7 +10,7 @@ use crate::{
 /// This **is allowed** to decode partial instructions.
 #[derive(Clone, Debug)]
 pub struct ProgramCounter<'a> {
-    source: Cow<'a, [StackAssembally]>,
+    pub(crate) source: Cow<'a, [StackAssembally]>,
     program_counter: Location,
 }
 

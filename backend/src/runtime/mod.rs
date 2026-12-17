@@ -1,4 +1,5 @@
 use crate::{
+    byte_code::write_byte_code,
     commands::{
         r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
@@ -32,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
     collections::HashMap,
-    fmt::{Debug, Display},
+    fmt::{Debug, Display, Formatter},
 };
 use symbol_table::{
     CreationError, Ident, MVar, SymbolTable,
@@ -206,7 +207,7 @@ StackAssembally! {
 
 #[cfg_attr(test, mutants::skip)]
 impl Display for StackAssembally {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             StackAssembally::StartLine(StartLine { line_numb, level }) => {
                 write!(f, "\t{line_numb:>2}:{level}")
@@ -239,18 +240,24 @@ impl Display for StackAssembally {
 }
 #[cfg_attr(test, mutants::skip)]
 impl<'a> Display for Job<'a> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let current_stack = self
             .call_stack
             .last()
             .expect("Must be a call stack since we did not exit cleanly");
         let pc_location = current_stack.pc.last().unwrap().current_location();
-        current_stack.routine.write(f, |f, location| {
+        let var_name = |f: &mut Formatter<'_>, location| {
             if location == pc_location {
                 write!(f, "----><-----")?
             }
             Ok(())
-        })
+        };
+        // Check if in a routine or indirect
+        if current_stack.pc.len() == 1 {
+            current_stack.routine.write(f, var_name)
+        } else {
+            write_byte_code(f, &current_stack.pc.last().unwrap().source, var_name)
+        }
     }
 }
 

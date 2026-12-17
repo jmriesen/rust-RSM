@@ -69,17 +69,24 @@ impl ByteCode {
     pub(crate) fn write(
         &self,
         f: &mut Formatter<'_>,
-        mut extra: impl FnMut(&mut Formatter<'_>, Location) -> std::fmt::Result,
+        extra: impl FnMut(&mut Formatter<'_>, Location) -> std::fmt::Result,
     ) -> std::fmt::Result {
-        for (index, instruction) in self
-            .0
-            .iter()
-            .enumerate()
-            .map(|(index, ins)| (Location(index), ins))
-        {
-            extra(f, index)?;
-            write!(f, "{instruction} ")?
-        }
-        Ok(())
+        write_byte_code(f, &self.0, extra)
     }
+}
+#[cfg_attr(test, mutants::skip)]
+pub(crate) fn write_byte_code(
+    f: &mut Formatter<'_>,
+    byte_code: &[StackAssembally],
+    mut extra: impl FnMut(&mut Formatter<'_>, Location) -> std::fmt::Result,
+) -> std::fmt::Result {
+    for (index, instruction) in byte_code
+        .iter()
+        .enumerate()
+        .map(|(index, ins)| (Location(index), ins))
+    {
+        extra(f, index)?;
+        write!(f, "{instruction} ")?
+    }
+    Ok(())
 }
