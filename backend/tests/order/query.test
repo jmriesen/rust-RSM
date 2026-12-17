@@ -45,7 +45,7 @@
  Set REF="A"
  For I=1:1:17 Set REF=$Query(@REF) Write " ",REF
  Write !,"backwards",!
- Set REF="A("""")"
+ Set REF="A"
  For I=1:1:17 Set REF=$Query(@REF,-1) Write " ",REF
  ;Note this matches RSM and my reading of the 1995 standard.
 ---Output:

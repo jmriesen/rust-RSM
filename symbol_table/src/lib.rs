@@ -40,7 +40,7 @@ mod m_var;
 mod value_tree;
 mod variable_name;
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::LazyLock};
 
 pub use hash::CreationError;
 use key::Path;
@@ -49,6 +49,8 @@ use value::Value;
 use value_tree::ValueTree;
 pub use value_tree::{DataResult, Direction};
 pub use variable_name::{Ident, MAX_VAR_NAME_SIZE};
+
+use crate::key::{PathBound, PathType};
 
 impl hash::Key for Ident {
     fn error() -> Self {
@@ -131,9 +133,19 @@ impl SymbolTable {
         var: &MVar<K>,
         direction: Direction,
     ) -> Option<MVar<Path>> {
+        // Empty bounds is treated as if we stared at one of the ends
+        // NOTE: Tried to do this as part of borrow but that broke $data
+        let key_ref = if var.key.borrow().is_empty() {
+            static EMPTY_BOUND: LazyLock<PathBound> =
+                LazyLock::new(|| PathBound::new(&[Value::empty()]).unwrap());
+            &*EMPTY_BOUND
+        } else {
+            var.key.borrow()
+        };
+
         self.table
             .get(&var.name)
-            .and_then(|data| data.borrow().query(var.key.borrow(), direction))
+            .and_then(|data| data.borrow().query(key_ref, direction))
             .map(|key| var.copy_new_key(key))
     }
 
