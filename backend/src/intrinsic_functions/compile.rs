@@ -1,9 +1,10 @@
-use super::{FunctionCodes, Kind1Optional};
+use super::FunctionCodes;
 use crate::{
     ByteCode, Compile,
     byte_code::JumpOffset,
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
+    intrinsic_functions::kind1,
     runtime::TEMP,
     variable::Kind,
 };
@@ -134,26 +135,12 @@ impl Compile for IntrinsicFunction {
             }
             IntrinsicFunction::Order(function) => function.compile(
                 comp,
-                &(
-                    Kind::Bound,
-                    FunctionCodes::Order(
-                        match function
-                            .function
-                            .optional
-                            .iter()
-                            .filter(|x| x.is_some())
-                            .count()
-                        {
-                            0 => Kind1Optional::Default,
-                            1 => Kind1Optional::One,
-                            _ => unreachable!(),
-                        },
-                    ),
-                ),
+                &(Kind::Bound, FunctionCodes::Order(kind1(&function.function))),
             ),
-            IntrinsicFunction::Query(function) => {
-                function.compile(comp, &(Kind::Bound, FunctionCodes::Query))
-            }
+            IntrinsicFunction::Query(function) => function.compile(
+                comp,
+                &(Kind::Bound, FunctionCodes::Query(kind1(&function.function))),
+            ),
             IntrinsicFunction::Next(function) => {
                 //Next is just an Order with a hard coded argument
                 use std::str::FromStr;

@@ -1,9 +1,17 @@
+use ir::intrinsic_functions::Function;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum Kind1Optional {
     Default,
     One,
+}
+fn kind1<const N: usize>(function: &Function<N, 1>) -> Kind1Optional {
+    match function.optional.iter().filter(|x| x.is_some()).count() {
+        0 => Kind1Optional::Default,
+        1 => Kind1Optional::One,
+        _ => unreachable!(),
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -30,7 +38,7 @@ pub enum FunctionCodes {
     Increment,
     Name,
     Order(Kind1Optional),
-    Query,
+    Query(Kind1Optional),
 }
 mod compile;
 mod runtime;

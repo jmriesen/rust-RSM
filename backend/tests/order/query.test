@@ -1,0 +1,56 @@
+---Routine entry:
+ ; Based off M[UMPS] By Example written by Ed de Moel
+ s A(-34)=""
+ s A(-4)=""
+ s A(-3)=""
+ s A(-2)=""
+ s A(2)=""
+ s A(3)=""
+ s A(3,1)=""
+ s A(3,2)=""
+ s A(3,10)=""
+ s A(3,10,3)=""
+ s A(4)=""
+ s A(34)=""
+ s A("-5A")=""
+ s A("5A")=""
+ s A("A")=""
+ s A("AB")=""
+ s A("AD")=""
+ s A("B")=""
+ ;
+ Set REF="A"
+ For I=1:1:19 Set REF=$Query(@REF) Write " ",REF
+ ;
+ k A
+ Write !,"Skip values if not data is defined",!
+ s A(-34)=""
+ s A(-4)=""
+ s A(-3)=""
+ s A(-2)=""
+ s A(2)=""
+ ; Gap
+ s A(3,1)=""
+ s A(3,2)=""
+ ; Gap
+ s A(3,10,3)=""
+ s A(4)=""
+ s A(34)=""
+ s A("-5A")=""
+ s A("5A")=""
+ s A("A")=""
+ s A("AB")=""
+ s A("AD")=""
+ s A("B")=""
+ Set REF="A"
+ For I=1:1:17 Set REF=$Query(@REF) Write " ",REF
+ Write !,"backwards",!
+ Set REF="A"
+ For I=1:1:17 Set REF=$Query(@REF,-1) Write " ",REF
+ ;Note this matches RSM and my reading of the 1995 standard.
+---Output:
+ A(-34) A(-4) A(-3) A(-2) A(2) A(3) A(3,1) A(3,2) A(3,10) A(3,10,3) A(4) A(34) A("-5A") A("5A") A("A") A("AB") A("AD") A("B") 
+Skip values if not data is defined
+ A(-34) A(-4) A(-3) A(-2) A(2) A(3,1) A(3,2) A(3,10,3) A(4) A(34) A("-5A") A("5A") A("A") A("AB") A("AD") A("B") 
+backwards
+ A("B") A("AD") A("AB") A("A") A("5A") A("-5A") A(34) A(4) A(3,10,3) A(3,2) A(3,1) A(2) A(-2) A(-3) A(-4) A(-34) 

@@ -1,4 +1,5 @@
 use crate::{
+    byte_code::write_byte_code,
     commands::{
         r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
@@ -11,6 +12,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
+    indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
     line_info::{EndLine, StartLine},
     operators::{BinaryApply, UnaryApply},
@@ -21,6 +23,7 @@ use crate::{
     },
     variable::VarAsm,
 };
+use anyhow::bail;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -30,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
     collections::HashMap,
-    fmt::{Debug, Display},
+    fmt::{Debug, Display, Formatter},
 };
 use symbol_table::{
     CreationError, Ident, MVar, SymbolTable,
@@ -64,6 +67,8 @@ pub(crate) enum MumpsRuntimeError {
     DoStackOverflow,
     #[error(transparent)]
     QuitError(#[from] QuitExitErrors),
+    #[error("Expression syntax error")]
+    ExpressionSyntax,
 }
 
 /// Anything that could go wrong during runtime.
@@ -79,7 +84,7 @@ pub(crate) enum RuntimeError {
 #[derive(Debug)]
 pub(crate) struct DoFrame<'a> {
     routine: &'a CompiledRoutine,
-    pc: ProgramCounter<'a>,
+    pub(crate) pc: Vec<ProgramCounter<'a>>,
     // Metadata for all for loops.
     for_stack: Vec<ForFrame>,
     /// Stores the last result of the most resent if predicate.
@@ -90,6 +95,11 @@ pub(crate) struct DoFrame<'a> {
     line_level: u16,
     /// How this frame was started
     kind: DoFrameKind,
+}
+impl<'a> DoFrame<'a> {
+    fn pc(&mut self) -> &mut ProgramCounter<'a> {
+        self.pc.last_mut().unwrap()
+    }
 }
 
 #[derive(Debug, PartialEq, Clone)]
@@ -180,11 +190,15 @@ StackAssembally! {
     ArgmentCodes,
     FunctionCodes,
     IntrinsicVar,
+
+    IndirectVar,
+
     TEMP,
 }
+
 #[cfg_attr(test, mutants::skip)]
 impl Display for StackAssembally {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             StackAssembally::StartLine(StartLine { line_numb, level }) => {
                 write!(f, "\t{line_numb:>2}:{level}")
@@ -209,6 +223,7 @@ impl Display for StackAssembally {
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
             StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
+            StackAssembally::IndirectVar(_) => write!(f, "IndV"),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
         Ok(())
@@ -216,18 +231,24 @@ impl Display for StackAssembally {
 }
 #[cfg_attr(test, mutants::skip)]
 impl<'a> Display for Job<'a> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let current_stack = self
             .call_stack
             .last()
             .expect("Must be a call stack since we did not exit cleanly");
-        let pc_location = current_stack.pc.current_location();
-        current_stack.routine.write(f, |f, location| {
+        let pc_location = current_stack.pc.last().unwrap().current_location();
+        let var_name = |f: &mut Formatter<'_>, location| {
             if location == pc_location {
                 write!(f, "----><-----")?
             }
             Ok(())
-        })
+        };
+        // Check if in a routine or indirect
+        if current_stack.pc.len() == 1 {
+            current_stack.routine.write(f, var_name)
+        } else {
+            write_byte_code(f, &current_stack.pc.last().unwrap().source, var_name)
+        }
     }
 }
 
@@ -258,7 +279,7 @@ impl<'a> Job<'a> {
 
     pub fn run(&mut self) -> anyhow::Result<()> {
         while let Some(do_frame) = self.call_stack.last_mut() {
-            if let Some(instruction) = do_frame.pc.next().cloned() {
+            if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
                         WriteCodes::Bang => self.buffer.push('\n'),
@@ -290,7 +311,7 @@ impl<'a> Job<'a> {
                             }
                             Ordering::Equal => { /*continue*/ }
                             Ordering::Greater => {
-                                do_frame.pc.advance_to_next_line();
+                                do_frame.pc().advance_to_next_line();
                             }
                         }
                     }
@@ -298,7 +319,7 @@ impl<'a> Job<'a> {
                     | StackAssembally::EndCommand(_)
                     | StackAssembally::NoOpCode(_) => {}
                     StackAssembally::DoArgLess(_) => {
-                        let mut pc = do_frame.pc.clone();
+                        let mut pc = do_frame.pc().clone();
                         pc.advance_to_next_line();
                         push_do_frame(
                             do_frame.routine,
@@ -329,7 +350,7 @@ impl<'a> Job<'a> {
                         asm,
                         &mut self.stack,
                         &mut do_frame.for_stack,
-                        &mut do_frame.pc,
+                        &mut do_frame.pc.last_mut().unwrap(),
                         &mut self.symbol_table,
                         &mut self.error,
                     )?,
@@ -344,7 +365,7 @@ impl<'a> Job<'a> {
                         }
                     },
                     StackAssembally::TEMP { .. } => {
-                        panic!("Tried to run unknown stack command")
+                        bail!("Tried to run unknown stack command")
                     }
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
@@ -359,7 +380,7 @@ impl<'a> Job<'a> {
                             Self::exit_line(
                                 &mut do_frame.for_stack,
                                 &mut self.symbol_table,
-                                &mut do_frame.pc,
+                                &mut do_frame.pc.last_mut().unwrap(),
                                 &mut self.error,
                             );
                         };
@@ -402,7 +423,7 @@ impl<'a> Job<'a> {
                             }
                         };
                         if should_jump {
-                            do_frame.pc.jump_offset(jump.target)
+                            do_frame.pc().jump_offset(jump.target)
                         }
                     }
                     StackAssembally::IntrinsicVar(var) => match var {
@@ -446,10 +467,24 @@ impl<'a> Job<'a> {
                             ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
                     }
+                    StackAssembally::IndirectVar(_) => {
+                        match Self::indrect_asm(&mut self.stack, do_frame) {
+                            Ok(()) => (),
+                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                            Err(RuntimeError::Mumps(runtime_error)) => {
+                                self.error = Some(runtime_error)
+                            }
+                        }
+                    }
                 }
             } else {
-                self.call_stack.pop();
-                self.symbol_table.pop_new_frame();
+                //Pop the current program counter location.
+                //Note could be multiple if indirection was used.
+                do_frame.pc.pop();
+                if do_frame.pc.is_empty() {
+                    self.call_stack.pop();
+                    self.symbol_table.pop_new_frame();
+                }
             }
         }
         Ok(())

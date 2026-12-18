@@ -1,0 +1,5 @@
+---Routine entry:
+ Set REF="""Not a variable"""
+ Write $Query(@REF,-1)
+---RuntimeError:
+Expression syntax error

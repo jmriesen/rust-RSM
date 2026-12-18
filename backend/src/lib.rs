@@ -11,6 +11,7 @@ mod line_info;
 pub mod operators;
 mod routine;
 pub use routine::compile_routine;
+pub mod indirect;
 pub mod runtime;
 pub mod value;
 pub mod variable;
@@ -18,7 +19,7 @@ pub mod variable;
 /// Transforms the given Type into stack assembly and appends it to the given ByteCode
 trait Compile {
     type Context;
-    fn compile(&self, bite_code: &mut ByteCode, context: &Self::Context);
+    fn compile(&self, byte_code: &mut ByteCode, context: &Self::Context);
 }
 
 impl<T, C> Compile for Vec<T>

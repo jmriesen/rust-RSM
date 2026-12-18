@@ -5,7 +5,7 @@ use ir::{
     Expression::{self},
     ExternalCalls, IntrinsicFunction, IntrinsicVar, Spanned,
     expression::{NumberLiteral, StringLiteral},
-    intrinsic_functions::{Function, SelectTerm, VarFunction},
+    intrinsic_functions::{Function, SelectTerm, VarArg, VarFunction},
     operators::{Binary, Unary},
 };
 use value::{Number, Value};
@@ -342,19 +342,29 @@ where
     T::IntoIter: ExactSizeIterator,
 {
     let mut args = args.into_iter();
-    let var = if let Some(Expression::Variable(var)) = args.next() {
-        Output {
-            value: var,
-            err: None,
-        }
-    } else {
-        Output {
+    //TODO: Clean up all this spanning stuff.
+    let var = match args.next() {
+        Some(Expression::Variable(var)) => Output {
             value: Spanned {
-                inner: variable::dummy_variable(),
+                inner: VarArg::Direct(var.inner),
+                span: var.span,
+            },
+            err: None,
+        },
+        Some(Expression::InderectExpression(exp)) => Output {
+            value: Spanned {
+                inner: VarArg::Indirect(*exp),
+                span: (0..0).into(),
+            },
+            err: None,
+        },
+        _ => Output {
+            value: Spanned {
+                inner: VarArg::Direct(variable::dummy_variable()),
                 span: (0..0).into(),
             },
             err: Some(crate::ParsingError::FunctionArgMustBeVariable),
-        }
+        },
     };
     var.map(|var| {
         map_args(args).map(move |args| {
