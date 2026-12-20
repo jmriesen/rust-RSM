@@ -35,16 +35,6 @@ impl<'a> ProgramCounter<'a> {
         self.program_counter += offset
     }
 
-    pub fn advance_to_next_line(&mut self) {
-        loop {
-            if let StackAssembally::EndLine(_) = self
-                .next()
-                .expect("Advance to next line assumes we are in a line so their must only be an end of line. (may not apply during routine front/end material, but we this function logically should never be called then)")
-            {
-                break;
-            };
-        }
-    }
     pub fn next(&mut self) -> Option<&StackAssembally> {
         let next = self.source.get(self.current_location().0);
         if next.is_some() {

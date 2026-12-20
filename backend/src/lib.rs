@@ -7,7 +7,7 @@ mod conditional_jumps;
 pub mod expression;
 pub mod extrinsic_function;
 pub mod intrinsic_functions;
-mod line_info;
+mod line;
 pub mod operators;
 mod routine;
 pub use routine::compile_routine;

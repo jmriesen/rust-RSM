@@ -14,7 +14,7 @@ use crate::{
     extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
     indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
-    line_info::{EndLine, StartLine},
+    line::LineAsm,
     operators::{BinaryApply, UnaryApply},
     routine::CompiledRoutine,
     runtime::{
@@ -31,7 +31,6 @@ use ir::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    cmp::Ordering,
     collections::HashMap,
     fmt::{Debug, Display, Formatter},
 };
@@ -92,12 +91,12 @@ pub(crate) struct DoFrame<'a> {
     test: bool,
 
     /// How indented are we.
-    line_level: u16,
+    pub line_level: u16,
     /// How this frame was started
     kind: DoFrameKind,
 }
 impl<'a> DoFrame<'a> {
-    fn pc(&mut self) -> &mut ProgramCounter<'a> {
+    pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
         self.pc.last_mut().unwrap()
     }
 }
@@ -169,8 +168,7 @@ StackAssembally! {
     Unary,
     Value,
 
-    StartLine,
-    EndLine,
+    LineAsm,
     EndCommand,
     NoOpCode,
 
@@ -200,10 +198,7 @@ StackAssembally! {
 impl Display for StackAssembally {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            StackAssembally::StartLine(StartLine { line_numb, level }) => {
-                write!(f, "\t{line_numb:>2}:{level}")
-            }
-            StackAssembally::EndLine(_) => write!(f, "\n"),
+            StackAssembally::LineAsm(x) => write!(f, "{x}"),
             StackAssembally::Value(_) => write!(f, "Val"),
             StackAssembally::Binary(_) => write!(f, "OpB"),
             StackAssembally::Unary(_) => write!(f, "OpU"),
@@ -303,21 +298,10 @@ impl<'a> Job<'a> {
                         let value = self.stack.pop_val()?;
                         self.stack.push_val(op.apply(value));
                     }
-                    StackAssembally::StartLine(line_info) => {
-                        match line_info.level.cmp(&do_frame.line_level) {
-                            Ordering::Less => {
-                                self.call_stack.pop();
-                                self.symbol_table.pop_new_frame();
-                            }
-                            Ordering::Equal => { /*continue*/ }
-                            Ordering::Greater => {
-                                do_frame.pc().advance_to_next_line();
-                            }
-                        }
+                    StackAssembally::LineAsm(line) => {
+                        Self::line_asm(line, &mut self.call_stack, &mut self.symbol_table)?
                     }
-                    StackAssembally::EndLine(_)
-                    | StackAssembally::EndCommand(_)
-                    | StackAssembally::NoOpCode(_) => {}
+                    StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
                     StackAssembally::DoArgLess(_) => {
                         let mut pc = do_frame.pc().clone();
                         pc.advance_to_next_line();
