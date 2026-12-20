@@ -13,7 +13,6 @@ mod routine;
 pub use routine::compile_routine;
 pub mod indirect;
 pub mod runtime;
-pub mod value;
 pub mod variable;
 
 /// Transforms the given Type into stack assembly and appends it to the given ByteCode
