@@ -5,21 +5,20 @@ use ir::{
 use symbol_table::Ident;
 
 use crate::{
-    Compile, byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
-    variable::Kind,
+    Compile, byte_code::ByteCode, r#do::CallAsm, expression::ExpressionContext, variable::Kind,
 };
 
-use super::{ArgumentCodes, ExtrinsicFunctionCall, ExtrinsicFunctionContext};
+use super::{ArgKind, ExtrinsicFunctionCall, ExtrinsicFunctionContext};
 
 impl Compile for ExtrinsicFunction {
     type Context = ExtrinsicFunctionContext;
     fn compile(&self, comp: &mut ByteCode, context: &ExtrinsicFunctionContext) {
         for arg in &self.arguments {
             match arg {
-                Args::VarUndefined => comp.push_asm(ArgumentCodes::VarUndefined),
+                Args::VarUndefined => comp.push_asm(CallAsm::LoadArg(ArgKind::VarUndefined)),
                 Args::ByRef(variable) => {
                     variable.compile(comp, &Kind::Var);
-                    comp.push_asm(ArgumentCodes::ByRef)
+                    comp.push_asm(CallAsm::LoadArg(ArgKind::ByRef))
                 }
                 Args::Expression(expression) => expression.compile(comp, &ExpressionContext::Eval),
             }
@@ -33,17 +32,15 @@ impl Compile for ExtrinsicFunction {
         };
         let routine = routine.map(|ident| Ident::try_from(ident).unwrap());
         let tag = tag.map(|ident| Ident::try_from(ident).unwrap());
-        comp.push_asm(StackAssembally::ExtrinsicFunctionCall(
-            ExtrinsicFunctionCall {
-                tag,
-                routine,
-                //TODO: Context should be passed separably
-                number_of_arguments_passed: self.arguments.len() as u8,
-                return_value_expected: match context {
-                    ExtrinsicFunctionContext::Eval => true,
-                    ExtrinsicFunctionContext::Do => false,
-                },
+        comp.push_asm(CallAsm::ExtrinsicFunctionCall(ExtrinsicFunctionCall {
+            tag,
+            routine,
+            //TODO: Context should be passed separably
+            number_of_arguments_passed: self.arguments.len() as u8,
+            return_value_expected: match context {
+                ExtrinsicFunctionContext::Eval => true,
+                ExtrinsicFunctionContext::Do => false,
             },
-        ));
+        }));
     }
 }

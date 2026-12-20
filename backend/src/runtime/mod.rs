@@ -1,7 +1,6 @@
 use crate::{
     byte_code::write_byte_code,
     commands::{
-        r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
         r#if::IfElse,
         kill::KillInstruction,
@@ -12,7 +11,7 @@ use crate::{
     },
     conditional_jumps::{Jump, JumpCodes},
     r#do::{
-        ArgumentCodes, ExtrinsicFunctionCall,
+        CallAsm,
         runtime::{DoFrame, DoFrameKind, QuitExitErrors, push_do_frame},
     },
     indirect::IndirectVar,
@@ -150,9 +149,7 @@ StackAssembally! {
     QuitCodes,
     NewStackAsm,
 
-    DoArgLess,
-    ExtrinsicFunctionCall,
-    ArgumentCodes,
+    CallAsm,
     FunctionCodes,
     IntrinsicVar,
 
@@ -173,6 +170,7 @@ impl Display for StackAssembally {
             StackAssembally::WriteCodes(_) => write!(f, "Write"),
             StackAssembally::ForAsm(x) => write!(f, "{x}"),
             StackAssembally::VarAsm(x) => write!(f, "{x}"),
+            StackAssembally::CallAsm(x) => write!(f, "{x}"),
             StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
             StackAssembally::EndCommand(_) => write!(f, "*"),
             StackAssembally::NoOpCode(_) => write!(f, ""),
@@ -180,11 +178,8 @@ impl Display for StackAssembally {
             StackAssembally::KillInstruction(_) => write!(f, "Kill"),
             StackAssembally::QuitCodes(_) => write!(f, "Quit"),
             StackAssembally::Jump(_) => write!(f, "Jump"),
-            StackAssembally::DoArgLess(_) => write!(f, "Do"),
             StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
-            StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
-            StackAssembally::ArgumentCodes(_) => write!(f, "Arg"),
             StackAssembally::IndirectVar(_) => write!(f, "IndV"),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
@@ -268,35 +263,6 @@ impl<'a> Job<'a> {
                     StackAssembally::LineAsm(line) => {
                         Self::line_asm(line, &mut self.call_stack, &mut self.symbol_table)?
                     }
-                    StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
-                    StackAssembally::DoArgLess(_) => {
-                        let mut pc = do_frame.pc().clone();
-                        pc.advance_to_next_line();
-                        push_do_frame(
-                            do_frame.routine,
-                            &mut self.symbol_table,
-                            &mut self.call_stack,
-                            pc,
-                            vec![],
-                            DoFrameKind::DoArgLess,
-                        )
-                        .expect("Can't error if no arguments were provided");
-                    }
-                    StackAssembally::ExtrinsicFunctionCall(call) => {
-                        match Self::call_extrinsic_function(
-                            self.workspace,
-                            &mut self.symbol_table,
-                            &mut self.call_stack,
-                            &mut self.stack,
-                            call,
-                        ) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
-                    }
                     StackAssembally::ForAsm(asm) => Self::for_asm(
                         asm,
                         &mut self.stack,
@@ -307,6 +273,22 @@ impl<'a> Job<'a> {
                     )?,
                     StackAssembally::VarAsm(asm) => {
                         Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
+                    }
+                    StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
+                    StackAssembally::CallAsm(asm) => {
+                        match Self::call_asm(
+                            asm,
+                            &mut self.call_stack,
+                            &mut self.symbol_table,
+                            &mut self.stack,
+                            self.workspace,
+                        ) {
+                            Ok(()) => (),
+                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                            Err(RuntimeError::Mumps(runtime_error)) => {
+                                self.error = Some(runtime_error)
+                            }
+                        }
                     }
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
@@ -410,14 +392,7 @@ impl<'a> Job<'a> {
                     StackAssembally::FunctionCodes(function) => {
                         Self::fn_intrinsic_asm(function, &mut self.stack, &mut self.symbol_table)?
                     }
-                    StackAssembally::ArgumentCodes(argment_codes) => {
-                        match argment_codes {
-                            ArgumentCodes::VarUndefined => {
-                                self.stack.push_var_undefined();
-                            }
-                            ArgumentCodes::ByRef => { /*Already build/on the stack*/ }
-                        }
-                    }
+
                     StackAssembally::IndirectVar(_) => {
                         match Self::indrect_asm(&mut self.stack, do_frame) {
                             Ok(()) => (),

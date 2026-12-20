@@ -15,7 +15,7 @@ use crate::{
     },
 };
 
-use super::ExtrinsicFunctionCall;
+use super::{ArgKind, CallAsm, ExtrinsicFunctionCall};
 
 pub const MAX_DO_FRAMES: usize = 127;
 
@@ -241,6 +241,40 @@ impl<'a> Job<'a> {
                 DoFrameKind::Do
             },
         )?;
+        Ok(())
+    }
+    pub(crate) fn call_asm(
+        asm: CallAsm,
+        call_stack: &mut Vec<DoFrame<'a>>,
+        symbol_table: &mut SymbolTable,
+        stack: &mut Stack,
+        workspace: &'a HashMap<Ident, CompiledRoutine>,
+    ) -> Result<(), RuntimeError> {
+        let do_frame = call_stack.last_mut().unwrap();
+        match asm {
+            CallAsm::DoArgLess => {
+                let mut pc = do_frame.pc().clone();
+                pc.advance_to_next_line();
+                push_do_frame(
+                    do_frame.routine,
+                    symbol_table,
+                    call_stack,
+                    pc,
+                    vec![],
+                    DoFrameKind::DoArgLess,
+                )
+                .expect("Can't error if no arguments were provided");
+            }
+            CallAsm::ExtrinsicFunctionCall(call) => {
+                Self::call_extrinsic_function(workspace, symbol_table, call_stack, stack, call)?
+            }
+            CallAsm::LoadArg(argment_codes) => {
+                match argment_codes {
+                    ArgKind::VarUndefined => stack.push_var_undefined(),
+                    ArgKind::ByRef => { /*Already build/on the stack*/ }
+                }
+            }
+        }
         Ok(())
     }
 }
