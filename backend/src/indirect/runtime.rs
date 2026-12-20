@@ -6,9 +6,8 @@ use ir::{
 
 use crate::{
     ByteCode, Compile,
-    runtime::{
-        DoFrame, Job, MumpsRuntimeError, RuntimeError, Stack, program_counter::ProgramCounter,
-    },
+    r#do::runtime::DoFrame,
+    runtime::{Job, MumpsRuntimeError, RuntimeError, Stack, program_counter::ProgramCounter},
     variable::Kind,
 };
 

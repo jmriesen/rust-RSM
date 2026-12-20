@@ -2,44 +2,24 @@ use ir::{
     ExtrinsicFunction,
     extrinsic_function::{Args, Location},
 };
-use serde::{Deserialize, Serialize};
 use symbol_table::Ident;
 
-use super::Compile;
 use crate::{
-    byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally, variable::Kind,
+    Compile, byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
+    variable::Kind,
 };
 
-#[derive(Clone, Copy)]
-pub enum ExtrinsicFunctionContext {
-    Eval,
-    Do,
-}
-
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
-pub enum ArgmentCodes {
-    VarUndefined,
-    ByRef,
-}
-
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
-pub enum CallCode {
-    Tag,
-    Routine,
-    TagRoutine,
-}
+use super::{ArgumentCodes, ExtrinsicFunctionCall, ExtrinsicFunctionContext};
 
 impl Compile for ExtrinsicFunction {
     type Context = ExtrinsicFunctionContext;
     fn compile(&self, comp: &mut ByteCode, context: &ExtrinsicFunctionContext) {
         for arg in &self.arguments {
             match arg {
-                Args::VarUndefined => {
-                    comp.push_asm(StackAssembally::ArgmentCodes(ArgmentCodes::VarUndefined))
-                }
+                Args::VarUndefined => comp.push_asm(ArgumentCodes::VarUndefined),
                 Args::ByRef(variable) => {
                     variable.compile(comp, &Kind::Var);
-                    comp.push_asm(StackAssembally::ArgmentCodes(ArgmentCodes::ByRef))
+                    comp.push_asm(ArgumentCodes::ByRef)
                 }
                 Args::Expression(expression) => expression.compile(comp, &ExpressionContext::Eval),
             }
@@ -66,12 +46,4 @@ impl Compile for ExtrinsicFunction {
             },
         ));
     }
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct ExtrinsicFunctionCall {
-    pub tag: Option<Ident>,
-    pub routine: Option<Ident>,
-    pub number_of_arguments_passed: u8,
-    pub return_value_expected: bool,
 }

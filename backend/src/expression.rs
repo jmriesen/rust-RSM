@@ -1,4 +1,4 @@
-use extrinsic_function::ExtrinsicFunctionContext;
+use r#do::ExtrinsicFunctionContext;
 use ir::Expression;
 use variable::Kind;
 

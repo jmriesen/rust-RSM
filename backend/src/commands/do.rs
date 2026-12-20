@@ -1,6 +1,5 @@
 use crate::{
-    Compile, byte_code::ByteCode, extrinsic_function::ExtrinsicFunctionContext,
-    runtime::StackAssembally,
+    Compile, byte_code::ByteCode, r#do::ExtrinsicFunctionContext, runtime::StackAssembally,
 };
 use ir::commands::r#do::Do;
 use serde::{Deserialize, Serialize};

@@ -2,7 +2,10 @@ use std::cmp::Ordering;
 
 use symbol_table::SymbolTable;
 
-use crate::runtime::{DoFrame, Job, StackAssembally, program_counter::ProgramCounter};
+use crate::{
+    r#do::runtime::DoFrame,
+    runtime::{Job, StackAssembally, program_counter::ProgramCounter},
+};
 
 use super::LineAsm;
 

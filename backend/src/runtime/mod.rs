@@ -11,17 +11,16 @@ use crate::{
         write::WriteCodes,
     },
     conditional_jumps::{Jump, JumpCodes},
-    extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
+    r#do::{
+        ArgumentCodes, ExtrinsicFunctionCall,
+        runtime::{DoFrame, DoFrameKind, QuitExitErrors, push_do_frame},
+    },
     indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
     line::LineAsm,
     operators::{BinaryApply, UnaryApply},
     routine::CompiledRoutine,
-    runtime::{
-        do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
-        program_counter::ProgramCounter,
-        stack::StackValue,
-    },
+    runtime::program_counter::ProgramCounter,
     variable::VarAsm,
 };
 use anyhow::bail;
@@ -38,9 +37,10 @@ use std::{
 use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
-mod do_calls;
 pub mod program_counter;
-const MAX_DO_FRAMES: usize = 127;
+mod stack;
+use crate::r#do::runtime::MAX_DO_FRAMES;
+pub use stack::{Stack, StackValue};
 
 /// On of the standard defined mumps errors
 #[derive(Error, PartialEq, Debug)]
@@ -77,30 +77,6 @@ pub(crate) enum RuntimeError {
     #[error(transparent)]
     Mumps(#[from] MumpsRuntimeError),
 }
-
-#[derive(Debug)]
-pub(crate) struct DoFrame<'a> {
-    routine: &'a CompiledRoutine,
-    pub(crate) pc: Vec<ProgramCounter<'a>>,
-    // Metadata for all for loops.
-    for_stack: Vec<ForFrame>,
-    /// Stores the last result of the most resent if predicate.
-    /// Used by else.
-    test: bool,
-
-    /// How indented are we.
-    pub line_level: u16,
-    /// How this frame was started
-    kind: DoFrameKind,
-}
-impl<'a> DoFrame<'a> {
-    pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
-        self.pc.last_mut().unwrap()
-    }
-}
-
-mod stack;
-pub use stack::Stack;
 
 pub struct Job<'a> {
     workspace: &'a HashMap<Ident, CompiledRoutine>,
@@ -176,7 +152,7 @@ StackAssembally! {
 
     DoArgLess,
     ExtrinsicFunctionCall,
-    ArgmentCodes,
+    ArgumentCodes,
     FunctionCodes,
     IntrinsicVar,
 
@@ -208,7 +184,7 @@ impl Display for StackAssembally {
             StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
-            StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
+            StackAssembally::ArgumentCodes(_) => write!(f, "Arg"),
             StackAssembally::IndirectVar(_) => write!(f, "IndV"),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
@@ -434,12 +410,12 @@ impl<'a> Job<'a> {
                     StackAssembally::FunctionCodes(function) => {
                         Self::fn_intrinsic_asm(function, &mut self.stack, &mut self.symbol_table)?
                     }
-                    StackAssembally::ArgmentCodes(argment_codes) => {
+                    StackAssembally::ArgumentCodes(argment_codes) => {
                         match argment_codes {
-                            ArgmentCodes::VarUndefined => {
+                            ArgumentCodes::VarUndefined => {
                                 self.stack.push_var_undefined();
                             }
-                            ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
+                            ArgumentCodes::ByRef => { /*Already build/on the stack*/ }
                         }
                     }
                     StackAssembally::IndirectVar(_) => {

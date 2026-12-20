@@ -8,15 +8,16 @@ use thiserror::Error;
 use value::Value;
 
 use crate::{
-    commands::quit::QuitCodes,
-    extrinsic_function::ExtrinsicFunctionCall,
+    commands::{r#for::ForFrame, quit::QuitCodes},
     routine::CompiledRoutine,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, MumpsRuntimeError, RuntimeError,
-        program_counter::ProgramCounter,
-        stack::{Stack, StackValue},
+        Job, MumpsRuntimeError, RuntimeError, Stack, StackValue, program_counter::ProgramCounter,
     },
 };
+
+use super::ExtrinsicFunctionCall;
+
+pub const MAX_DO_FRAMES: usize = 127;
 
 #[derive(Error, PartialEq, Debug)]
 pub enum QuitExitErrors {
@@ -36,11 +37,32 @@ pub enum DoFrameKind {
     //Xecute,
 }
 
+#[derive(Debug)]
+pub(crate) struct DoFrame<'a> {
+    pub(crate) routine: &'a CompiledRoutine,
+    pub(crate) pc: Vec<ProgramCounter<'a>>,
+    // Metadata for all for loops.
+    pub(crate) for_stack: Vec<ForFrame>,
+    /// Stores the last result of the most resent if predicate.
+    /// Used by else.
+    pub(crate) test: bool,
+
+    /// How indented are we.
+    pub line_level: u16,
+    /// How this frame was started
+    kind: DoFrameKind,
+}
+impl<'a> DoFrame<'a> {
+    pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
+        self.pc.last_mut().unwrap()
+    }
+}
+
 // Attempts to build an argument list based on a parameter list signature.
 fn build_arguments(
     number_of_arguments_passed: u8,
     parameters: &Option<Vec<Ident>>,
-    stack: &mut super::stack::Stack,
+    stack: &mut Stack,
 ) -> Result<Vec<(Ident, StackValue)>, RuntimeError> {
     let parameter_list_defined = parameters.is_some();
 
