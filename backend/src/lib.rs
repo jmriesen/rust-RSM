@@ -10,7 +10,7 @@ pub mod intrinsic_functions;
 mod line;
 pub mod operators;
 mod routine;
-pub use routine::compile_routine;
+pub use routine::{Workspace, compile_routine};
 pub mod indirect;
 pub mod runtime;
 pub mod variable;

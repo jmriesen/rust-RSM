@@ -1,6 +1,6 @@
 use std::{collections::HashMap, str::FromStr, sync::RwLock};
 
-use backend::{compile_routine, runtime::Job};
+use backend::{compile_routine, runtime::Job, Workspace};
 use serde_json::Value;
 use symbol_table::Ident;
 use tower_lsp::lsp_types::{MessageType, Url};
@@ -59,13 +59,13 @@ impl Commands {
 
                     match parse_result.into_result() {
                         Ok(test_file) => {
-                            let source = HashMap::from_iter(test_file.routine.iter().map(
-                                |(name, source)| {
+                            let source = Workspace(HashMap::from_iter(
+                                test_file.routine.iter().map(|(name, source)| {
                                     (
                                         Ident::try_from(name.as_str()).unwrap(),
                                         compile_routine(source),
                                     )
-                                },
+                                }),
                             ));
                             let mut job = Job::new(
                                 Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),

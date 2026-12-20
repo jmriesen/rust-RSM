@@ -18,7 +18,7 @@ use crate::{
     intrinsic_functions::FunctionCodes,
     line::LineAsm,
     operators::{BinaryApply, UnaryApply},
-    routine::CompiledRoutine,
+    routine::Workspace,
     runtime::program_counter::ProgramCounter,
     variable::VarAsm,
 };
@@ -29,10 +29,7 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::HashMap,
-    fmt::{Debug, Display, Formatter},
-};
+use std::fmt::{Debug, Display, Formatter};
 use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
@@ -78,7 +75,7 @@ pub(crate) enum RuntimeError {
 }
 
 pub struct Job<'a> {
-    workspace: &'a HashMap<Ident, CompiledRoutine>,
+    workspace: &'a Workspace,
     //TODO: Replace with a proper output device later.
     pub buffer: String,
     /// Stack of values
@@ -202,7 +199,10 @@ impl<'a> Display for Job<'a> {
         };
         // Check if in a routine or indirect
         if current_stack.pc.len() == 1 {
-            current_stack.routine.write(f, var_name)
+            self.workspace
+                .routine(&current_stack.routine)
+                .unwrap()
+                .write(f, var_name)
         } else {
             write_byte_code(f, &current_stack.pc.last().unwrap().source, var_name)
         }
@@ -210,10 +210,9 @@ impl<'a> Display for Job<'a> {
 }
 
 impl<'a> Job<'a> {
-    pub fn new(routine: Ident, workspace: &'a HashMap<Ident, CompiledRoutine>) -> Self {
+    pub fn new(routine: Ident, workspace: &'a Workspace) -> Self {
         let mut symbol_table = SymbolTable::default();
         symbol_table.push_new_frame();
-        let routine = workspace.get(&routine).unwrap();
         let mut job = Self {
             workspace,
             buffer: String::new(),
@@ -223,10 +222,10 @@ impl<'a> Job<'a> {
             call_stack: vec![],
         };
         push_do_frame(
-            routine,
+            routine.clone(),
             &mut job.symbol_table,
             &mut job.call_stack,
-            routine.beginning_of_file(),
+            workspace.routine(&routine).unwrap().beginning_of_file(),
             vec![],
             DoFrameKind::Do,
         )
@@ -442,6 +441,7 @@ mod test {
 
     use crate::{
         compile_routine,
+        routine::Workspace,
         runtime::{Job, stack},
     };
     use anyhow::Context;
@@ -456,12 +456,14 @@ mod test {
         let (format, errors) = test_file().parse(&content).into_output_errors();
         print_errors(&errors, &content);
         let test_file = format.unwrap();
-        let source = HashMap::from_iter(test_file.routine.iter().map(|(name, source)| {
-            (
-                Ident::try_from(name.as_str()).unwrap(),
-                compile_routine(source),
-            )
-        }));
+        let source = Workspace(HashMap::from_iter(test_file.routine.iter().map(
+            |(name, source)| {
+                (
+                    Ident::try_from(name.as_str()).unwrap(),
+                    compile_routine(source),
+                )
+            },
+        )));
 
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),

@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    iter::{from_fn, repeat_n},
-};
+use std::iter::{from_fn, repeat_n};
 
 use symbol_table::{Ident, MVar, SymbolTable, key::Path};
 use thiserror::Error;
@@ -9,13 +6,13 @@ use value::Value;
 
 use crate::{
     commands::{r#for::ForFrame, quit::QuitCodes},
-    routine::CompiledRoutine,
+    routine::Workspace,
     runtime::{
         Job, MumpsRuntimeError, RuntimeError, Stack, StackValue, program_counter::ProgramCounter,
     },
 };
 
-use super::{ArgKind, CallAsm, ExtrinsicFunctionCall};
+use super::{ArgKind, CallAsm};
 
 pub const MAX_DO_FRAMES: usize = 127;
 
@@ -39,7 +36,7 @@ pub enum DoFrameKind {
 
 #[derive(Debug)]
 pub(crate) struct DoFrame<'a> {
-    pub(crate) routine: &'a CompiledRoutine,
+    pub(crate) routine: Ident,
     pub(crate) pc: Vec<ProgramCounter<'a>>,
     // Metadata for all for loops.
     pub(crate) for_stack: Vec<ForFrame>,
@@ -99,7 +96,7 @@ fn build_arguments(
 }
 
 pub fn push_do_frame<'a>(
-    routine: &'a CompiledRoutine,
+    routine: Ident,
     symbol_table: &mut SymbolTable,
     stack: &mut Vec<DoFrame<'a>>,
     pc: ProgramCounter<'a>,
@@ -210,45 +207,12 @@ impl<'a> Job<'a> {
         result
     }
 
-    pub(crate) fn call_extrinsic_function(
-        workspace: &'a HashMap<Ident, CompiledRoutine>,
-        symbol_table: &mut SymbolTable,
-        call_stack: &mut Vec<DoFrame<'a>>,
-        stack: &mut Stack,
-        call: ExtrinsicFunctionCall,
-    ) -> Result<(), RuntimeError> {
-        let routine = if let Some(routine) = call.routine {
-            workspace
-                .get(&routine)
-                .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)
-        } else {
-            Ok(call_stack.last().unwrap().routine)
-        }?;
-
-        let (pc, parameters) = routine
-            .tag(call.tag.as_ref())
-            .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
-        let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
-        push_do_frame(
-            routine,
-            symbol_table,
-            call_stack,
-            pc,
-            arguments,
-            if call.return_value_expected {
-                DoFrameKind::Extrinsic
-            } else {
-                DoFrameKind::Do
-            },
-        )?;
-        Ok(())
-    }
     pub(crate) fn call_asm(
         asm: CallAsm,
         call_stack: &mut Vec<DoFrame<'a>>,
         symbol_table: &mut SymbolTable,
         stack: &mut Stack,
-        workspace: &'a HashMap<Ident, CompiledRoutine>,
+        workspace: &'a Workspace,
     ) -> Result<(), RuntimeError> {
         let do_frame = call_stack.last_mut().unwrap();
         match asm {
@@ -256,7 +220,7 @@ impl<'a> Job<'a> {
                 let mut pc = do_frame.pc().clone();
                 pc.advance_to_next_line();
                 push_do_frame(
-                    do_frame.routine,
+                    do_frame.routine.clone(),
                     symbol_table,
                     call_stack,
                     pc,
@@ -266,7 +230,28 @@ impl<'a> Job<'a> {
                 .expect("Can't error if no arguments were provided");
             }
             CallAsm::ExtrinsicFunctionCall(call) => {
-                Self::call_extrinsic_function(workspace, symbol_table, call_stack, stack, call)?
+                let routine = call
+                    .routine
+                    .as_ref()
+                    .unwrap_or_else(|| &call_stack.last().unwrap().routine);
+                let (pc, parameters) = workspace
+                    .tag(&routine, &call.tag)
+                    .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
+
+                let arguments =
+                    build_arguments(call.number_of_arguments_passed, parameters, stack)?;
+                push_do_frame(
+                    routine.clone(),
+                    symbol_table,
+                    call_stack,
+                    pc,
+                    arguments,
+                    if call.return_value_expected {
+                        DoFrameKind::Extrinsic
+                    } else {
+                        DoFrameKind::Do
+                    },
+                )?;
             }
             CallAsm::LoadArg(argment_codes) => {
                 match argment_codes {
