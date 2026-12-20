@@ -12,8 +12,9 @@ use crate::{
     extrinsic_function::ExtrinsicFunctionCall,
     routine::CompiledRoutine,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, MumpsRuntimeError, RuntimeError, StackValue,
-        program_counter::ProgramCounter, stack::Stack,
+        DoFrame, Job, MAX_DO_FRAMES, MumpsRuntimeError, RuntimeError,
+        program_counter::ProgramCounter,
+        stack::{Stack, StackValue},
     },
 };
 

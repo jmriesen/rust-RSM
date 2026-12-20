@@ -20,6 +20,7 @@ use crate::{
     runtime::{
         do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
         program_counter::ProgramCounter,
+        stack::StackValue,
     },
     variable::VarAsm,
 };
@@ -34,10 +35,7 @@ use std::{
     collections::HashMap,
     fmt::{Debug, Display, Formatter},
 };
-use symbol_table::{
-    CreationError, Ident, MVar, SymbolTable,
-    key::{Path, PathBound},
-};
+use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
 mod do_calls;
@@ -101,13 +99,6 @@ impl<'a> DoFrame<'a> {
     }
 }
 
-#[derive(Debug, PartialEq, Clone)]
-enum StackValue {
-    Value(value::Value),
-    Var(MVar<Path>),
-    Bound(MVar<PathBound>),
-    VarUndefined,
-}
 mod stack;
 pub use stack::Stack;
 

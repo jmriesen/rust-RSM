@@ -5,7 +5,13 @@ use symbol_table::key::Path;
 
 use symbol_table::MVar;
 
-use super::StackValue;
+#[derive(Debug, PartialEq, Clone)]
+pub enum StackValue {
+    Value(value::Value),
+    Var(MVar<Path>),
+    Bound(MVar<PathBound>),
+    VarUndefined,
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Stack(Vec<StackValue>);
