@@ -12,7 +12,7 @@ use crate::{
     conditional_jumps::{Jump, JumpCodes},
     r#do::{
         CallAsm,
-        runtime::{DoFrame, DoFrameKind, QuitExitErrors, push_do_frame},
+        runtime::{DoFrame, DoSource, QuitExitErrors, push_do_frame},
     },
     indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
@@ -227,7 +227,7 @@ impl<'a> Job<'a> {
             &mut job.call_stack,
             workspace.routine(&routine).unwrap().beginning_of_file(),
             vec![],
-            DoFrameKind::Do,
+            DoSource::Do,
         )
         .expect("Can't error if no arguments were provided");
         job
