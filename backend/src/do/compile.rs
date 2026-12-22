@@ -36,7 +36,6 @@ impl Compile for ExtrinsicFunction {
             ExtrinsicFunctionCall {
                 tag,
                 routine,
-                //TODO: Context should be passed separably
                 number_of_arguments_passed: self.arguments.len() as u8,
             },
             match context {

@@ -247,7 +247,6 @@ impl<'a> Job<'a> {
                     ArgKind::VarUndefined => stack.push_var_undefined(),
                     ArgKind::ByRef => { /*Already build/on the stack*/ }
                 }
-                //Loading the call stack not rather than creating a new frame.
             }
         };
         Ok(())
