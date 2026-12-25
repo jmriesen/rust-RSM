@@ -1,7 +1,6 @@
 use crate::{
     byte_code::write_byte_code,
     commands::{
-        r#do::DoArgLess,
         r#for::{ForAsm, ForFrame},
         r#if::IfElse,
         kill::KillInstruction,
@@ -11,16 +10,16 @@ use crate::{
         write::WriteCodes,
     },
     conditional_jumps::{Jump, JumpCodes},
-    extrinsic_function::{ArgmentCodes, ExtrinsicFunctionCall},
+    r#do::{
+        CallAsm,
+        runtime::{DoFrame, DoSource, QuitExitErrors, push_do_frame},
+    },
     indirect::IndirectVar,
     intrinsic_functions::FunctionCodes,
-    line_info::{EndLine, StartLine},
+    line::LineAsm,
     operators::{BinaryApply, UnaryApply},
-    routine::CompiledRoutine,
-    runtime::{
-        do_calls::{DoFrameKind, QuitExitErrors, push_do_frame},
-        program_counter::ProgramCounter,
-    },
+    routine::Workspace,
+    runtime::program_counter::ProgramCounter,
     variable::VarAsm,
 };
 use anyhow::bail;
@@ -30,20 +29,14 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    cmp::Ordering,
-    collections::HashMap,
-    fmt::{Debug, Display, Formatter},
-};
-use symbol_table::{
-    CreationError, Ident, MVar, SymbolTable,
-    key::{Path, PathBound},
-};
+use std::fmt::{Debug, Display, Formatter};
+use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
-mod do_calls;
 pub mod program_counter;
-const MAX_DO_FRAMES: usize = 127;
+mod stack;
+use crate::r#do::runtime::MAX_DO_FRAMES;
+pub use stack::{Stack, StackValue};
 
 /// On of the standard defined mumps errors
 #[derive(Error, PartialEq, Debug)]
@@ -81,39 +74,8 @@ pub(crate) enum RuntimeError {
     Mumps(#[from] MumpsRuntimeError),
 }
 
-#[derive(Debug)]
-pub(crate) struct DoFrame<'a> {
-    routine: &'a CompiledRoutine,
-    pub(crate) pc: Vec<ProgramCounter<'a>>,
-    // Metadata for all for loops.
-    for_stack: Vec<ForFrame>,
-    /// Stores the last result of the most resent if predicate.
-    /// Used by else.
-    test: bool,
-
-    /// How indented are we.
-    line_level: u16,
-    /// How this frame was started
-    kind: DoFrameKind,
-}
-impl<'a> DoFrame<'a> {
-    fn pc(&mut self) -> &mut ProgramCounter<'a> {
-        self.pc.last_mut().unwrap()
-    }
-}
-
-#[derive(Debug, PartialEq, Clone)]
-enum StackValue {
-    Value(value::Value),
-    Var(MVar<Path>),
-    Bound(MVar<PathBound>),
-    VarUndefined,
-}
-mod stack;
-pub use stack::Stack;
-
 pub struct Job<'a> {
-    workspace: &'a HashMap<Ident, CompiledRoutine>,
+    workspace: &'a Workspace,
     //TODO: Replace with a proper output device later.
     pub buffer: String,
     /// Stack of values
@@ -169,8 +131,7 @@ StackAssembally! {
     Unary,
     Value,
 
-    StartLine,
-    EndLine,
+    LineAsm,
     EndCommand,
     NoOpCode,
 
@@ -185,9 +146,7 @@ StackAssembally! {
     QuitCodes,
     NewStackAsm,
 
-    DoArgLess,
-    ExtrinsicFunctionCall,
-    ArgmentCodes,
+    CallAsm,
     FunctionCodes,
     IntrinsicVar,
 
@@ -200,10 +159,7 @@ StackAssembally! {
 impl Display for StackAssembally {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            StackAssembally::StartLine(StartLine { line_numb, level }) => {
-                write!(f, "\t{line_numb:>2}:{level}")
-            }
-            StackAssembally::EndLine(_) => write!(f, "\n"),
+            StackAssembally::LineAsm(x) => write!(f, "{x}"),
             StackAssembally::Value(_) => write!(f, "Val"),
             StackAssembally::Binary(_) => write!(f, "OpB"),
             StackAssembally::Unary(_) => write!(f, "OpU"),
@@ -211,6 +167,7 @@ impl Display for StackAssembally {
             StackAssembally::WriteCodes(_) => write!(f, "Write"),
             StackAssembally::ForAsm(x) => write!(f, "{x}"),
             StackAssembally::VarAsm(x) => write!(f, "{x}"),
+            StackAssembally::CallAsm(x) => write!(f, "{x}"),
             StackAssembally::FunctionCodes(_) => write!(f, "FnIn"),
             StackAssembally::EndCommand(_) => write!(f, "*"),
             StackAssembally::NoOpCode(_) => write!(f, ""),
@@ -218,11 +175,8 @@ impl Display for StackAssembally {
             StackAssembally::KillInstruction(_) => write!(f, "Kill"),
             StackAssembally::QuitCodes(_) => write!(f, "Quit"),
             StackAssembally::Jump(_) => write!(f, "Jump"),
-            StackAssembally::DoArgLess(_) => write!(f, "Do"),
             StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
-            StackAssembally::ExtrinsicFunctionCall(_) => write!(f, "Fn"),
-            StackAssembally::ArgmentCodes(_) => write!(f, "Arg"),
             StackAssembally::IndirectVar(_) => write!(f, "IndV"),
             StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
         }?;
@@ -245,7 +199,10 @@ impl<'a> Display for Job<'a> {
         };
         // Check if in a routine or indirect
         if current_stack.pc.len() == 1 {
-            current_stack.routine.write(f, var_name)
+            self.workspace
+                .routine(&current_stack.routine)
+                .unwrap()
+                .write(f, var_name)
         } else {
             write_byte_code(f, &current_stack.pc.last().unwrap().source, var_name)
         }
@@ -253,10 +210,9 @@ impl<'a> Display for Job<'a> {
 }
 
 impl<'a> Job<'a> {
-    pub fn new(routine: Ident, workspace: &'a HashMap<Ident, CompiledRoutine>) -> Self {
+    pub fn new(routine: Ident, workspace: &'a Workspace) -> Self {
         let mut symbol_table = SymbolTable::default();
         symbol_table.push_new_frame();
-        let routine = workspace.get(&routine).unwrap();
         let mut job = Self {
             workspace,
             buffer: String::new(),
@@ -266,12 +222,12 @@ impl<'a> Job<'a> {
             call_stack: vec![],
         };
         push_do_frame(
-            routine,
+            routine.clone(),
             &mut job.symbol_table,
             &mut job.call_stack,
-            routine.beginning_of_file(),
+            workspace.routine(&routine).unwrap().beginning_of_file(),
             vec![],
-            DoFrameKind::Do,
+            DoSource::Do,
         )
         .expect("Can't error if no arguments were provided");
         job
@@ -303,48 +259,8 @@ impl<'a> Job<'a> {
                         let value = self.stack.pop_val()?;
                         self.stack.push_val(op.apply(value));
                     }
-                    StackAssembally::StartLine(line_info) => {
-                        match line_info.level.cmp(&do_frame.line_level) {
-                            Ordering::Less => {
-                                self.call_stack.pop();
-                                self.symbol_table.pop_new_frame();
-                            }
-                            Ordering::Equal => { /*continue*/ }
-                            Ordering::Greater => {
-                                do_frame.pc().advance_to_next_line();
-                            }
-                        }
-                    }
-                    StackAssembally::EndLine(_)
-                    | StackAssembally::EndCommand(_)
-                    | StackAssembally::NoOpCode(_) => {}
-                    StackAssembally::DoArgLess(_) => {
-                        let mut pc = do_frame.pc().clone();
-                        pc.advance_to_next_line();
-                        push_do_frame(
-                            do_frame.routine,
-                            &mut self.symbol_table,
-                            &mut self.call_stack,
-                            pc,
-                            vec![],
-                            DoFrameKind::DoArgLess,
-                        )
-                        .expect("Can't error if no arguments were provided");
-                    }
-                    StackAssembally::ExtrinsicFunctionCall(call) => {
-                        match Self::call_extrinsic_function(
-                            self.workspace,
-                            &mut self.symbol_table,
-                            &mut self.call_stack,
-                            &mut self.stack,
-                            call,
-                        ) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
+                    StackAssembally::LineAsm(line) => {
+                        Self::line_asm(line, &mut self.call_stack, &mut self.symbol_table)?
                     }
                     StackAssembally::ForAsm(asm) => Self::for_asm(
                         asm,
@@ -356,6 +272,22 @@ impl<'a> Job<'a> {
                     )?,
                     StackAssembally::VarAsm(asm) => {
                         Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
+                    }
+                    StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
+                    StackAssembally::CallAsm(asm) => {
+                        match Self::call_asm(
+                            asm,
+                            &mut self.call_stack,
+                            &mut self.symbol_table,
+                            &mut self.stack,
+                            self.workspace,
+                        ) {
+                            Ok(()) => (),
+                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                            Err(RuntimeError::Mumps(runtime_error)) => {
+                                self.error = Some(runtime_error)
+                            }
+                        }
                     }
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
@@ -459,14 +391,7 @@ impl<'a> Job<'a> {
                     StackAssembally::FunctionCodes(function) => {
                         Self::fn_intrinsic_asm(function, &mut self.stack, &mut self.symbol_table)?
                     }
-                    StackAssembally::ArgmentCodes(argment_codes) => {
-                        match argment_codes {
-                            ArgmentCodes::VarUndefined => {
-                                self.stack.push_var_undefined();
-                            }
-                            ArgmentCodes::ByRef => { /*Already build/on the stack*/ }
-                        }
-                    }
+
                     StackAssembally::IndirectVar(_) => {
                         match Self::indrect_asm(&mut self.stack, do_frame) {
                             Ok(()) => (),
@@ -516,6 +441,7 @@ mod test {
 
     use crate::{
         compile_routine,
+        routine::Workspace,
         runtime::{Job, stack},
     };
     use anyhow::Context;
@@ -530,12 +456,14 @@ mod test {
         let (format, errors) = test_file().parse(&content).into_output_errors();
         print_errors(&errors, &content);
         let test_file = format.unwrap();
-        let source = HashMap::from_iter(test_file.routine.iter().map(|(name, source)| {
-            (
-                Ident::try_from(name.as_str()).unwrap(),
-                compile_routine(source),
-            )
-        }));
+        let source = Workspace(HashMap::from_iter(test_file.routine.iter().map(
+            |(name, source)| {
+                (
+                    Ident::try_from(name.as_str()).unwrap(),
+                    compile_routine(source),
+                )
+            },
+        )));
 
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),

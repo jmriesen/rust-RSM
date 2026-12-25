@@ -5,7 +5,13 @@ use symbol_table::key::Path;
 
 use symbol_table::MVar;
 
-use super::StackValue;
+#[derive(Debug, PartialEq, Clone)]
+pub enum StackValue {
+    Value(value::Value),
+    Var(MVar<Path>),
+    Bound(MVar<PathBound>),
+    VarUndefined,
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Stack(Vec<StackValue>);
@@ -54,11 +60,11 @@ impl Stack {
     }
 
     #[track_caller]
-    pub(super) fn pop(&mut self) -> Result<StackValue> {
+    pub(crate) fn pop(&mut self) -> Result<StackValue> {
         self.0.pop().ok_or(anyhow!("Tried to pop empty Stack"))
     }
 
-    pub(super) fn drain(&mut self, number_of_items: usize) -> impl Iterator<Item = StackValue> {
+    pub(crate) fn drain(&mut self, number_of_items: usize) -> impl Iterator<Item = StackValue> {
         self.0.drain((self.0.len() - number_of_items)..)
     }
 }

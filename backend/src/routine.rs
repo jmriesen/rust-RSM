@@ -7,6 +7,22 @@ use symbol_table::Ident;
 
 use crate::{ByteCode, Compile, byte_code::Location, runtime::program_counter::ProgramCounter};
 
+pub struct Workspace(pub HashMap<Ident, CompiledRoutine>);
+
+impl Workspace {
+    pub fn routine(&self, routine: &Ident) -> Option<&CompiledRoutine> {
+        self.0.get(&routine)
+    }
+
+    pub fn tag(
+        &self,
+        routine: &Ident,
+        tag: &Option<Ident>,
+    ) -> Option<(ProgramCounter<'_>, &Option<Vec<Ident>>)> {
+        self.routine(routine).map(|x| x.tag(tag)).flatten()
+    }
+}
+
 #[derive(Debug)]
 pub struct CompiledRoutine {
     byte_code: ByteCode,
@@ -27,7 +43,7 @@ impl CompiledRoutine {
     /// NOTE: Follows do calling convention so None -> start of the routine.
     pub fn tag(
         &self,
-        tag_name: Option<&Ident>,
+        tag_name: &Option<Ident>,
     ) -> Option<(ProgramCounter<'_>, &Option<Vec<Ident>>)> {
         match tag_name {
             Some(tag) => {

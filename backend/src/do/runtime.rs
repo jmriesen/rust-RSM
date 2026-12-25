@@ -1,21 +1,21 @@
-use std::{
-    collections::HashMap,
-    iter::{from_fn, repeat_n},
-};
+use std::iter::{from_fn, repeat_n};
 
+use serde::{Deserialize, Serialize};
 use symbol_table::{Ident, MVar, SymbolTable, key::Path};
 use thiserror::Error;
 use value::Value;
 
 use crate::{
-    commands::quit::QuitCodes,
-    extrinsic_function::ExtrinsicFunctionCall,
-    routine::CompiledRoutine,
+    commands::{r#for::ForFrame, quit::QuitCodes},
+    routine::Workspace,
     runtime::{
-        DoFrame, Job, MAX_DO_FRAMES, MumpsRuntimeError, RuntimeError, StackValue,
-        program_counter::ProgramCounter, stack::Stack,
+        Job, MumpsRuntimeError, RuntimeError, Stack, StackValue, program_counter::ProgramCounter,
     },
 };
+
+use super::{ArgKind, CallAsm};
+
+pub const MAX_DO_FRAMES: usize = 127;
 
 #[derive(Error, PartialEq, Debug)]
 pub enum QuitExitErrors {
@@ -25,8 +25,8 @@ pub enum QuitExitErrors {
     ExpectedArgumentLess,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DoFrameKind {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DoSource {
     //Run,
     //Job,
     Do,
@@ -35,11 +35,32 @@ pub enum DoFrameKind {
     //Xecute,
 }
 
+#[derive(Debug)]
+pub(crate) struct DoFrame<'a> {
+    pub(crate) routine: Ident,
+    pub(crate) pc: Vec<ProgramCounter<'a>>,
+    // Metadata for all for loops.
+    pub(crate) for_stack: Vec<ForFrame>,
+    /// Stores the last result of the most resent if predicate.
+    /// Used by else.
+    pub(crate) test: bool,
+
+    /// How indented are we.
+    pub line_level: u16,
+    /// How this frame was started
+    kind: DoSource,
+}
+impl<'a> DoFrame<'a> {
+    pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
+        self.pc.last_mut().unwrap()
+    }
+}
+
 // Attempts to build an argument list based on a parameter list signature.
 fn build_arguments(
     number_of_arguments_passed: u8,
     parameters: &Option<Vec<Ident>>,
-    stack: &mut super::stack::Stack,
+    stack: &mut Stack,
 ) -> Result<Vec<(Ident, StackValue)>, RuntimeError> {
     let parameter_list_defined = parameters.is_some();
 
@@ -76,14 +97,14 @@ fn build_arguments(
 }
 
 pub fn push_do_frame<'a>(
-    routine: &'a CompiledRoutine,
+    routine: Ident,
     symbol_table: &mut SymbolTable,
     stack: &mut Vec<DoFrame<'a>>,
     pc: ProgramCounter<'a>,
     arguments: Vec<(Ident, StackValue)>,
-    kind: DoFrameKind,
+    kind: DoSource,
 ) -> Result<(), MumpsRuntimeError> {
-    if kind == DoFrameKind::DoArgLess {
+    if kind == DoSource::DoArgLess {
         // DoArgLess by their vary nature can't have arguments.
         // If this is ever tripped then there is a bug in the interpreter.
         assert_eq!(arguments, vec![])
@@ -99,10 +120,10 @@ pub fn push_do_frame<'a>(
             test: stack.last().is_some_and(|x| x.test),
             kind,
             line_level:match kind{
-                DoFrameKind::DoArgLess => {
+                DoSource::DoArgLess => {
                     stack.last().expect("The only time the stack is empty is if we are starting a new job, and in that case line_level_zero should have been set.").line_level + 1
                 },
-                DoFrameKind::Do | DoFrameKind::Extrinsic => 0,
+                DoSource::Do | DoSource::Extrinsic => 0,
             }
         });
         initialize_arguments(symbol_table, arguments)?;
@@ -164,17 +185,17 @@ impl<'a> Job<'a> {
             call_stack.pop();
             symbol_table.pop_new_frame();
             match kind {
-                DoFrameKind::Do | DoFrameKind::DoArgLess => match quit_codes {
+                DoSource::Do | DoSource::DoArgLess => match quit_codes {
                     QuitCodes::WithoutArg => Ok(()),
                     QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),
                 },
-                DoFrameKind::Extrinsic => match quit_codes {
+                DoSource::Extrinsic => match quit_codes {
                     QuitCodes::WithoutArg => Err(QuitExitErrors::ExpectedArgument),
                     QuitCodes::WithArg => Ok(()),
                 },
             }
         };
-        //Adding or removing a value to fix the stack.
+        // Adding or removing a value to fix the stack.
         match result {
             Ok(()) => {}
             Err(QuitExitErrors::ExpectedArgument) => {
@@ -187,37 +208,47 @@ impl<'a> Job<'a> {
         result
     }
 
-    pub(crate) fn call_extrinsic_function(
-        workspace: &'a HashMap<Ident, CompiledRoutine>,
-        symbol_table: &mut SymbolTable,
+    pub(crate) fn call_asm(
+        asm: CallAsm,
         call_stack: &mut Vec<DoFrame<'a>>,
+        symbol_table: &mut SymbolTable,
         stack: &mut Stack,
-        call: ExtrinsicFunctionCall,
+        workspace: &'a Workspace,
     ) -> Result<(), RuntimeError> {
-        let routine = if let Some(routine) = call.routine {
-            workspace
-                .get(&routine)
-                .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)
-        } else {
-            Ok(call_stack.last().unwrap().routine)
-        }?;
+        let do_frame = call_stack.last_mut().unwrap();
+        match asm {
+            CallAsm::Do(arg) => {
+                let (routine, pc, args, kind) = match arg {
+                    None => {
+                        let mut pc = do_frame.pc().clone();
+                        pc.advance_to_next_line();
+                        (do_frame.routine.clone(), pc, vec![], DoSource::DoArgLess)
+                    }
+                    Some((call, source)) => {
+                        let routine = call
+                            .routine
+                            .as_ref()
+                            .unwrap_or_else(|| &call_stack.last().unwrap().routine);
 
-        let (pc, parameters) = routine
-            .tag(call.tag.as_ref())
-            .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
-        let arguments = build_arguments(call.number_of_arguments_passed, parameters, stack)?;
-        push_do_frame(
-            routine,
-            symbol_table,
-            call_stack,
-            pc,
-            arguments,
-            if call.return_value_expected {
-                DoFrameKind::Extrinsic
-            } else {
-                DoFrameKind::Do
-            },
-        )?;
+                        let (pc, parameters) = workspace
+                            .tag(&routine, &call.tag)
+                            .ok_or(MumpsRuntimeError::CouldNotFindTagOrCouldNotFindRoutine)?;
+
+                        let arguments =
+                            build_arguments(call.number_of_arguments_passed, parameters, stack)?;
+
+                        (routine.clone(), pc, arguments, source)
+                    }
+                };
+                push_do_frame(routine, symbol_table, call_stack, pc, args, kind)?;
+            }
+            CallAsm::LoadArg(argment_codes) => {
+                match argment_codes {
+                    ArgKind::VarUndefined => stack.push_var_undefined(),
+                    ArgKind::ByRef => { /*Already build/on the stack*/ }
+                }
+            }
+        };
         Ok(())
     }
 }

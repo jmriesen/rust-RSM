@@ -4,16 +4,15 @@ use ir::Spanned;
 pub mod byte_code;
 pub mod commands;
 mod conditional_jumps;
+mod r#do;
 pub mod expression;
-pub mod extrinsic_function;
 pub mod intrinsic_functions;
-mod line_info;
+mod line;
 pub mod operators;
 mod routine;
-pub use routine::compile_routine;
+pub use routine::{Workspace, compile_routine};
 pub mod indirect;
 pub mod runtime;
-pub mod value;
 pub mod variable;
 
 /// Transforms the given Type into stack assembly and appends it to the given ByteCode
