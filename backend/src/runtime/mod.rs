@@ -22,7 +22,7 @@ use crate::{
     runtime::program_counter::ProgramCounter,
     variable::VarAsm,
 };
-use anyhow::bail;
+use anyhow::anyhow;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -234,7 +234,23 @@ impl<'a> Job<'a> {
     }
 
     pub fn run(&mut self) -> anyhow::Result<()> {
-        while let Some(do_frame) = self.call_stack.last_mut() {
+        while {
+            match self.run_inner() {
+                //Exit without error.
+                Ok(()) => false,
+                Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                Err(RuntimeError::Mumps(runtime_error)) => {
+                    self.error = Some(runtime_error);
+                    // Reenter after handling error.
+                    true
+                }
+            }
+        } {}
+        Ok(())
+    }
+
+    fn run_inner(&mut self) -> Result<(), RuntimeError> {
+        Ok(while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
@@ -274,21 +290,13 @@ impl<'a> Job<'a> {
                         Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
                     }
                     StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
-                    StackAssembally::CallAsm(asm) => {
-                        match Self::call_asm(
-                            asm,
-                            &mut self.call_stack,
-                            &mut self.symbol_table,
-                            &mut self.stack,
-                            self.workspace,
-                        ) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
-                    }
+                    StackAssembally::CallAsm(asm) => Self::call_asm(
+                        asm,
+                        &mut self.call_stack,
+                        &mut self.symbol_table,
+                        &mut self.stack,
+                        self.workspace,
+                    )?,
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
                             let var = self.stack.pop_var();
@@ -297,8 +305,9 @@ impl<'a> Job<'a> {
                         }
                     },
                     StackAssembally::TEMP { .. } => {
-                        bail!("Tried to run unknown stack command")
+                        Err(anyhow!("Tried to run unknown stack command"))?
                     }
+
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
                         if let E::If = command {
@@ -393,13 +402,7 @@ impl<'a> Job<'a> {
                     }
 
                     StackAssembally::IndirectVar(_) => {
-                        match Self::indrect_asm(&mut self.stack, do_frame) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
+                        Self::indrect_asm(&mut self.stack, do_frame)?
                     }
                 }
             } else {
@@ -411,8 +414,7 @@ impl<'a> Job<'a> {
                     self.symbol_table.pop_new_frame();
                 }
             }
-        }
-        Ok(())
+        })
     }
 
     /// Exit the current line.
