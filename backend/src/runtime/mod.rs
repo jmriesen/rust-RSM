@@ -371,9 +371,8 @@ impl<'a> Job<'a> {
                         IntrinsicVar::Test => {
                             self.stack.push_val(do_frame.test.into());
                         }
-                        _ => {
-                            todo!()
-                        }
+                        IntrinsicVar::Quit => self.stack.push_val(do_frame.return_value().into()),
+                        _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
                     },
                     StackAssembally::NewStackAsm(new) => {
                         let NewStackAsm {

@@ -54,6 +54,16 @@ impl<'a> DoFrame<'a> {
     pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
         self.pc.last_mut().unwrap()
     }
+    fn kind(&self) -> DoSource {
+        self.kind
+    }
+    pub fn return_value(&self) -> bool {
+        match self.kind() {
+            DoSource::Do => false,
+            DoSource::DoArgLess => false,
+            DoSource::Extrinsic => true,
+        }
+    }
 }
 
 // Attempts to build an argument list based on a parameter list signature.
@@ -173,7 +183,7 @@ impl<'a> Job<'a> {
         call_stack: &mut Vec<DoFrame<'a>>,
     ) -> Result<(), QuitExitErrors> {
         let do_frame = call_stack.last_mut().unwrap();
-        let kind = do_frame.kind;
+        let expecting_return_value = do_frame.return_value();
 
         let result = if let Some(for_frame) = do_frame.for_stack.pop() {
             do_frame.pc().jump(for_frame.r#break);
@@ -184,15 +194,16 @@ impl<'a> Job<'a> {
         } else {
             call_stack.pop();
             symbol_table.pop_new_frame();
-            match kind {
-                DoSource::Do | DoSource::DoArgLess => match quit_codes {
-                    QuitCodes::WithoutArg => Ok(()),
-                    QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),
-                },
-                DoSource::Extrinsic => match quit_codes {
+            if expecting_return_value {
+                match quit_codes {
                     QuitCodes::WithoutArg => Err(QuitExitErrors::ExpectedArgument),
                     QuitCodes::WithArg => Ok(()),
-                },
+                }
+            } else {
+                match quit_codes {
+                    QuitCodes::WithoutArg => Ok(()),
+                    QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),
+                }
             }
         };
         // Adding or removing a value to fix the stack.
