@@ -23,6 +23,7 @@ mod commands;
 mod expression;
 pub use expression::expression;
 mod line;
+pub use line::line_parser;
 mod separated_by;
 mod test_files;
 pub use test_files::{TestFile, test_file};
@@ -33,10 +34,7 @@ pub type Extra<'src> = chumsky::extra::Err<Rich<'src, char, SimpleSpan, ParsingE
 
 use crate::{
     ParsingError,
-    parser::{
-        line::line_parser,
-        variable::{identifier, local_variable_no_subscripts},
-    },
+    parser::variable::{identifier, local_variable_no_subscripts},
 };
 
 pub fn peek<'src, U, B>(item: B) -> AndIs<Empty<&'src str, Extra<'src>>, B, U>

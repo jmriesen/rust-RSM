@@ -1,11 +1,11 @@
-use super::FunctionCodes;
+use super::{FunctionCodes, TriggerError};
 use crate::{
     ByteCode, Compile,
     byte_code::JumpOffset,
     conditional_jumps::{Jump, JumpCodes},
     expression::ExpressionContext,
     intrinsic_functions::kind1,
-    runtime::TEMP,
+    runtime::MumpsRuntimeError,
     variable::Kind,
 };
 use ir::{
@@ -34,8 +34,6 @@ impl<const REQUIRED: usize, const OPTIONAL: usize> Compile for VarFunction<REQUI
         self.function.compile(comp, fn_code_base);
     }
 }
-const ERROR_CODE_OP: u8 = 2;
-const NO_TRUE_CONDITION_IN_SELECT: i16 = 4_i16;
 
 impl Compile for IntrinsicFunction {
     type Context = ();
@@ -51,12 +49,8 @@ impl Compile for IntrinsicFunction {
 
                 // Error could not find case.
                 let mut tail = ByteCode::new();
-                tail.push_asm(TEMP(ERROR_CODE_OP));
-                let errm4 = (-(NO_TRUE_CONDITION_IN_SELECT)).to_le_bytes();
+                tail.push_asm(TriggerError(MumpsRuntimeError::NoTrueInSelect));
 
-                for i in errm4 {
-                    tail.push_asm(TEMP(i));
-                }
                 // Nth -> (N-1)th, (N-2)th, ext
                 for SelectTerm { condition, value } in terms.iter().rev() {
                     let mut body = ByteCode::new();

@@ -67,4 +67,11 @@ impl Stack {
     pub(crate) fn drain(&mut self, number_of_items: usize) -> impl Iterator<Item = StackValue> {
         self.0.drain((self.0.len() - number_of_items)..)
     }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub(crate) fn truncate(&mut self, size: usize) {
+        self.0.truncate(size);
+    }
 }

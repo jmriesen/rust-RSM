@@ -2,8 +2,6 @@ use std::iter::{from_fn, repeat_n};
 
 use serde::{Deserialize, Serialize};
 use symbol_table::{Ident, MVar, SymbolTable, key::Path};
-use thiserror::Error;
-use value::Value;
 
 use crate::{
     commands::{r#for::ForFrame, quit::QuitCodes},
@@ -17,7 +15,7 @@ use super::{ArgKind, CallAsm};
 
 pub const MAX_DO_FRAMES: usize = 127;
 
-#[derive(Error, PartialEq, Debug)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, thiserror::Error, Serialize, Deserialize)]
 pub enum QuitExitErrors {
     #[error("QUIT with an argument required")]
     ExpectedArgument,
@@ -49,10 +47,22 @@ pub(crate) struct DoFrame<'a> {
     pub line_level: u16,
     /// How this frame was started
     kind: DoSource,
+
+    /// The size of the stack machines current value stack (NOT THE CALL STACK)
+    /// Used to restore the stack machine to a valid state if an error occurred.
+    /// (used to purges values used by in progress expression)
+    pub(crate) value_stack_initial_size: usize,
 }
 impl<'a> DoFrame<'a> {
     pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
         self.pc.last_mut().unwrap()
+    }
+    pub fn return_value_expected(&self) -> bool {
+        match self.kind {
+            DoSource::Do => false,
+            DoSource::DoArgLess => false,
+            DoSource::Extrinsic => true,
+        }
     }
 }
 
@@ -99,32 +109,34 @@ fn build_arguments(
 pub fn push_do_frame<'a>(
     routine: Ident,
     symbol_table: &mut SymbolTable,
-    stack: &mut Vec<DoFrame<'a>>,
+    call_stack: &mut Vec<DoFrame<'a>>,
     pc: ProgramCounter<'a>,
     arguments: Vec<(Ident, StackValue)>,
     kind: DoSource,
+    stack: &Stack,
 ) -> Result<(), MumpsRuntimeError> {
     if kind == DoSource::DoArgLess {
         // DoArgLess by their vary nature can't have arguments.
         // If this is ever tripped then there is a bug in the interpreter.
         assert_eq!(arguments, vec![])
     }
-    if stack.len() >= MAX_DO_FRAMES {
+    if call_stack.len() >= MAX_DO_FRAMES {
         Err(MumpsRuntimeError::DoStackOverflow)
     } else {
         symbol_table.push_new_frame();
-        stack.push(DoFrame {
+        call_stack.push(DoFrame {
             routine,
             pc:vec![pc],
             for_stack: vec![],
-            test: stack.last().is_some_and(|x| x.test),
+            test: call_stack.last().is_some_and(|x| x.test),
             kind,
             line_level:match kind{
                 DoSource::DoArgLess => {
-                    stack.last().expect("The only time the stack is empty is if we are starting a new job, and in that case line_level_zero should have been set.").line_level + 1
+                    call_stack.last().expect("The only time the stack is empty is if we are starting a new job, and in that case line_level_zero should have been set.").line_level + 1
                 },
                 DoSource::Do | DoSource::Extrinsic => 0,
-            }
+            },
+            value_stack_initial_size: stack.len()
         });
         initialize_arguments(symbol_table, arguments)?;
         Ok(())
@@ -168,12 +180,11 @@ fn can_be_passed_by_reference(var: &MVar<Path>) -> bool {
 impl<'a> Job<'a> {
     pub(crate) fn quit(
         quit_codes: QuitCodes,
-        stack: &mut Stack,
         symbol_table: &mut SymbolTable,
         call_stack: &mut Vec<DoFrame<'a>>,
     ) -> Result<(), QuitExitErrors> {
         let do_frame = call_stack.last_mut().unwrap();
-        let kind = do_frame.kind;
+        let expecting_return_value = do_frame.return_value_expected();
 
         let result = if let Some(for_frame) = do_frame.for_stack.pop() {
             do_frame.pc().jump(for_frame.r#break);
@@ -182,29 +193,18 @@ impl<'a> Job<'a> {
                 QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),
             }
         } else {
-            call_stack.pop();
-            symbol_table.pop_new_frame();
-            match kind {
-                DoSource::Do | DoSource::DoArgLess => match quit_codes {
-                    QuitCodes::WithoutArg => Ok(()),
-                    QuitCodes::WithArg => Err(QuitExitErrors::ExpectedArgumentLess),
-                },
-                DoSource::Extrinsic => match quit_codes {
-                    QuitCodes::WithoutArg => Err(QuitExitErrors::ExpectedArgument),
-                    QuitCodes::WithArg => Ok(()),
-                },
+            if expecting_return_value == (quit_codes == QuitCodes::WithArg) {
+                call_stack.pop();
+                symbol_table.pop_new_frame();
+                Ok(())
+            } else {
+                if expecting_return_value {
+                    Err(QuitExitErrors::ExpectedArgument)
+                } else {
+                    Err(QuitExitErrors::ExpectedArgumentLess)
+                }
             }
         };
-        // Adding or removing a value to fix the stack.
-        match result {
-            Ok(()) => {}
-            Err(QuitExitErrors::ExpectedArgument) => {
-                stack.push_val(Value::empty());
-            }
-            Err(QuitExitErrors::ExpectedArgumentLess) => {
-                stack.pop_val().unwrap();
-            }
-        }
         result
     }
 
@@ -240,7 +240,7 @@ impl<'a> Job<'a> {
                         (routine.clone(), pc, arguments, source)
                     }
                 };
-                push_do_frame(routine, symbol_table, call_stack, pc, args, kind)?;
+                push_do_frame(routine, symbol_table, call_stack, pc, args, kind, stack)?;
             }
             CallAsm::LoadArg(argment_codes) => {
                 match argment_codes {

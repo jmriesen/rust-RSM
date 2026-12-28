@@ -1,4 +1,5 @@
 use crate::{
+    ByteCode, Compile,
     byte_code::write_byte_code,
     commands::{
         r#for::{ForAsm, ForFrame},
@@ -15,14 +16,15 @@ use crate::{
         runtime::{DoFrame, DoSource, QuitExitErrors, push_do_frame},
     },
     indirect::IndirectVar,
-    intrinsic_functions::FunctionCodes,
-    line::LineAsm,
+    intrinsic_functions::{FunctionCodes, TriggerError},
+    line::LineAsm::{self},
     operators::{BinaryApply, UnaryApply},
     routine::Workspace,
     runtime::program_counter::ProgramCounter,
     variable::VarAsm,
 };
-use anyhow::bail;
+use anyhow::anyhow;
+use frontend::parser::Parser;
 use ir::{
     IntrinsicVar,
     commands::NewKind,
@@ -39,13 +41,13 @@ use crate::r#do::runtime::MAX_DO_FRAMES;
 pub use stack::{Stack, StackValue};
 
 /// On of the standard defined mumps errors
-#[derive(Error, PartialEq, Debug)]
+#[derive(Error, PartialEq, Debug, Serialize, Deserialize, Clone)]
 pub(crate) enum MumpsRuntimeError {
     #[error("Undefined Index variable")]
     UndefinedIndexVariable,
     #[error("Not yet supported {}",.0)]
     #[allow(unused)]
-    NotYetSupported(&'static str),
+    NotYetSupported(String),
     #[error("Too few formal parameters")]
     ToManyArgumentsPassed,
     #[error("Line must have a formal list")]
@@ -62,6 +64,8 @@ pub(crate) enum MumpsRuntimeError {
     QuitError(#[from] QuitExitErrors),
     #[error("Expression syntax error")]
     ExpressionSyntax,
+    #[error("No true condition in $SELECT")]
+    NoTrueInSelect,
 }
 
 /// Anything that could go wrong during runtime.
@@ -152,7 +156,9 @@ StackAssembally! {
 
     IndirectVar,
 
+    TriggerError,
     TEMP,
+
 }
 
 #[cfg_attr(test, mutants::skip)]
@@ -178,7 +184,8 @@ impl Display for StackAssembally {
             StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::IndirectVar(_) => write!(f, "IndV"),
-            StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
+            StackAssembally::TriggerError(_) => write!(f, "error"),
+            StackAssembally::TEMP(x) => f.write_str(&format!("UNKNOWN {}", x.0)),
         }?;
         Ok(())
     }
@@ -228,13 +235,49 @@ impl<'a> Job<'a> {
             workspace.routine(&routine).unwrap().beginning_of_file(),
             vec![],
             DoSource::Do,
+            &job.stack,
         )
         .expect("Can't error if no arguments were provided");
         job
     }
 
     pub fn run(&mut self) -> anyhow::Result<()> {
-        while let Some(do_frame) = self.call_stack.last_mut() {
+        while {
+            match self.run_inner() {
+                //Exit without error.
+                Ok(()) => false,
+                Err(RuntimeError::StackMachine(x)) => Err(x)?,
+                Err(RuntimeError::Mumps(runtime_error)) => {
+                    self.error = Some(runtime_error);
+                    let current_do = self.call_stack.last_mut().unwrap();
+                    current_do.for_stack = vec![];
+                    self.stack.truncate(current_do.value_stack_initial_size);
+                    use std::iter::{once, repeat_n};
+                    let error_recovery: String =
+                    // ```
+                    // ls Quit:$Quit "" Quit  eol.
+                    // ```
+                    once(" ")
+                        .chain(repeat_n(".", current_do.line_level as usize))
+                            .chain(once("Quit:$Quit \"\" Quit\n"))
+                            .collect();
+                    let ast = frontend::parser::line_parser()
+                        .parse(&error_recovery)
+                        .unwrap();
+                    let mut code = ByteCode::new();
+                    ast.compile(&mut code, &0);
+                    current_do.pc.push(ProgramCounter::new_indirect(code));
+
+                    // Reenter after handling error.
+                    true
+                }
+            }
+        } {}
+        Ok(())
+    }
+
+    fn run_inner(&mut self) -> Result<(), RuntimeError> {
+        Ok(while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
@@ -268,27 +311,18 @@ impl<'a> Job<'a> {
                         &mut do_frame.for_stack,
                         &mut do_frame.pc.last_mut().unwrap(),
                         &mut self.symbol_table,
-                        &mut self.error,
                     )?,
                     StackAssembally::VarAsm(asm) => {
                         Self::var_asm(asm, &mut self.stack, &mut self.symbol_table)?
                     }
                     StackAssembally::EndCommand(_) | StackAssembally::NoOpCode(_) => {}
-                    StackAssembally::CallAsm(asm) => {
-                        match Self::call_asm(
-                            asm,
-                            &mut self.call_stack,
-                            &mut self.symbol_table,
-                            &mut self.stack,
-                            self.workspace,
-                        ) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
-                    }
+                    StackAssembally::CallAsm(asm) => Self::call_asm(
+                        asm,
+                        &mut self.call_stack,
+                        &mut self.symbol_table,
+                        &mut self.stack,
+                        self.workspace,
+                    )?,
                     StackAssembally::SetCodes(code) => match code {
                         SetCodes::Var => {
                             let var = self.stack.pop_var();
@@ -297,8 +331,9 @@ impl<'a> Job<'a> {
                         }
                     },
                     StackAssembally::TEMP { .. } => {
-                        bail!("Tried to run unknown stack command")
+                        Err(anyhow!("Tried to run unknown stack command"))?
                     }
+
                     StackAssembally::IfElse(command) => {
                         use IfElse as E;
                         if let E::If = command {
@@ -313,8 +348,7 @@ impl<'a> Job<'a> {
                                 &mut do_frame.for_stack,
                                 &mut self.symbol_table,
                                 &mut do_frame.pc.last_mut().unwrap(),
-                                &mut self.error,
-                            );
+                            )?
                         };
                     }
                     StackAssembally::KillInstruction(kill) => {
@@ -337,22 +371,13 @@ impl<'a> Job<'a> {
                     }
 
                     StackAssembally::QuitCodes(quit_codes) => {
-                        let result = Self::quit(
-                            quit_codes,
-                            &mut self.stack,
-                            &mut self.symbol_table,
-                            &mut self.call_stack,
-                        );
-                        self.error = self.error.take().or(result.err().map(|x| x.into()));
+                        Self::quit(quit_codes, &mut self.symbol_table, &mut self.call_stack)
+                            .map_err(|x| MumpsRuntimeError::from(x))?;
                     }
                     StackAssembally::Jump(jump) => {
                         let should_jump = match jump.r#type {
                             JumpCodes::Conditional => !bool::from(self.stack.pop_val()?),
-                            JumpCodes::Unconditional => {
-                                // Should just be "true", but leaving as unimplemented!() until I have a
-                                // test case that uses this.
-                                unimplemented!()
-                            }
+                            JumpCodes::Unconditional => true,
                         };
                         if should_jump {
                             do_frame.pc().jump_offset(jump.target)
@@ -362,9 +387,10 @@ impl<'a> Job<'a> {
                         IntrinsicVar::Test => {
                             self.stack.push_val(do_frame.test.into());
                         }
-                        _ => {
-                            todo!()
+                        IntrinsicVar::Quit => {
+                            self.stack.push_val(do_frame.return_value_expected().into())
                         }
+                        _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
                     },
                     StackAssembally::NewStackAsm(new) => {
                         let NewStackAsm {
@@ -393,14 +419,9 @@ impl<'a> Job<'a> {
                     }
 
                     StackAssembally::IndirectVar(_) => {
-                        match Self::indrect_asm(&mut self.stack, do_frame) {
-                            Ok(()) => (),
-                            Err(RuntimeError::StackMachine(x)) => Err(x)?,
-                            Err(RuntimeError::Mumps(runtime_error)) => {
-                                self.error = Some(runtime_error)
-                            }
-                        }
+                        Self::indrect_asm(&mut self.stack, do_frame)?
                     }
+                    StackAssembally::TriggerError(TriggerError(error)) => Err(error)?,
                 }
             } else {
                 //Pop the current program counter location.
@@ -411,8 +432,7 @@ impl<'a> Job<'a> {
                     self.symbol_table.pop_new_frame();
                 }
             }
-        }
-        Ok(())
+        })
     }
 
     /// Exit the current line.
@@ -421,12 +441,12 @@ impl<'a> Job<'a> {
         for_stack: &mut Vec<ForFrame>,
         symbol_table: &mut SymbolTable,
         pc: &mut ProgramCounter<'_>,
-        error: &mut Option<MumpsRuntimeError>,
-    ) {
+    ) -> Result<(), RuntimeError> {
         if !for_stack.is_empty() {
-            Self::check_condition_and_increment(for_stack, symbol_table, pc, error);
+            Self::check_condition_and_increment(for_stack, symbol_table, pc)
         } else {
             pc.advance_to_next_line();
+            Ok(())
         }
     }
 }

@@ -1,0 +1,10 @@
+---Routine entry:
+ w $$tag(),!
+ d tag()
+ q
+tag
+ i $Quit write "Expecting return value" Quit ""
+ e  write "Expecting no return value" Quit
+---Output:
+Expecting return value
+Expecting no return value

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Compile, byte_code::ByteCode, expression::ExpressionContext, runtime::StackAssembally,
 };
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub enum QuitCodes {
     WithoutArg,
     WithArg,

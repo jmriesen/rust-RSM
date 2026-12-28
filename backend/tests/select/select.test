@@ -1,0 +1,14 @@
+---Routine entry:
+ s X=1
+ w $Select(X=1:8,2=3:8),!
+ w $Select(X=1:8,2=2:0),!
+ w $Select(X=2:8,2=2:0),!
+ w $Select(X=2:8,2=3:0),!
+
+---RuntimeError:
+No true condition in $SELECT
+---Output:
+8
+8
+0
+

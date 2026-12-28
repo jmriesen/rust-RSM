@@ -1,7 +1,9 @@
 ---Routine entry:
- Write $$Five
+ Write "foo",$$Five,"bar"
  q
 Five q
 
 ---RuntimeError:
 QUIT with an argument required
+---Output:
+foobar

@@ -1,6 +1,11 @@
 use ir::intrinsic_functions::Function;
 use serde::{Deserialize, Serialize};
 
+use crate::runtime::MumpsRuntimeError;
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TriggerError(pub(crate) MumpsRuntimeError);
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
 pub enum Kind1Optional {
     Default,
