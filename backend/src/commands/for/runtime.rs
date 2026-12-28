@@ -1,7 +1,7 @@
 use crate::{
     byte_code::Location,
     commands::r#for::{Arg, ForAsm, MetaData},
-    runtime::{Job, MumpsRuntimeError, Stack, program_counter::ProgramCounter},
+    runtime::{Job, MumpsRuntimeError, RuntimeError, Stack, program_counter::ProgramCounter},
 };
 use symbol_table::{MVar, SymbolTable, key::Path};
 use value::{Number, Value};
@@ -141,8 +141,7 @@ impl<'a> Job<'a> {
         for_stack: &mut Vec<ForFrame>,
         symbol_table: &mut SymbolTable,
         pc: &mut ProgramCounter<'_>,
-        error: &mut Option<MumpsRuntimeError>,
-    ) {
+    ) -> Result<(), RuntimeError> {
         let for_frame = for_stack.last().unwrap();
         let behavior: Behavior = if let Some(args) = &for_frame.args_frame {
             let var = &args.var;
@@ -166,8 +165,7 @@ impl<'a> Job<'a> {
                         Behavior::CheckForMoreArgs
                     }
                 } else {
-                    *error = Some(MumpsRuntimeError::UndefinedIndexVariable);
-                    Behavior::Error
+                    return Err(MumpsRuntimeError::UndefinedIndexVariable.into());
                 }
             } else {
                 Behavior::CheckForMoreArgs
@@ -177,6 +175,7 @@ impl<'a> Job<'a> {
         };
 
         behavior.apply(for_stack, pc);
+        Ok(())
     }
 
     pub(crate) fn for_asm(
@@ -185,8 +184,7 @@ impl<'a> Job<'a> {
         for_stack: &mut Vec<ForFrame>,
         pc: &mut ProgramCounter<'_>,
         symbol_table: &mut SymbolTable,
-        error: &mut Option<MumpsRuntimeError>,
-    ) -> anyhow::Result<()> {
+    ) -> Result<(), RuntimeError> {
         match asm {
             ForAsm::MetaData(meta_data) => {
                 Self::set_up_loop(pc.current_location(), for_stack, stack, meta_data);
@@ -194,9 +192,7 @@ impl<'a> Job<'a> {
             ForAsm::Arg(r#type) => {
                 Self::set_up_arg(for_stack, r#type, symbol_table, stack, pc)?;
             }
-            ForAsm::End(_) => {
-                Self::check_condition_and_increment(for_stack, symbol_table, pc, error);
-            }
+            ForAsm::End(_) => Self::check_condition_and_increment(for_stack, symbol_table, pc)?,
         }
         Ok(())
     }
@@ -208,8 +204,6 @@ enum Behavior {
     /// Out of bounds/There were no bounds.
     /// Check if there are more arguments.
     CheckForMoreArgs,
-    /// Encounter an error bail from the loop.
-    Error,
 }
 
 impl Behavior {
@@ -220,11 +214,6 @@ impl Behavior {
 
         match self {
             Behavior::Continue => pc.jump(current_frame.loop_body),
-            Behavior::Error => {
-                // Error handling is not fully fleshed out yet.
-                pc.jump(current_frame.r#break);
-                for_stack.pop();
-            }
             Behavior::CheckForMoreArgs => {
                 if current_frame.more_ranges_to_load() {
                     pc.jump(

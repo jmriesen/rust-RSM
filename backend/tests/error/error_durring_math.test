@@ -1,0 +1,11 @@
+---Routine entry:
+ w 11+$$oneHundred()
+ q
+oneHundred()
+ f i=1:1:5 k i ; trigger error
+ q 100
+
+---RuntimeError:
+Undefined Index variable
+---Output:
+11
