@@ -2,7 +2,6 @@ use std::iter::{from_fn, repeat_n};
 
 use serde::{Deserialize, Serialize};
 use symbol_table::{Ident, MVar, SymbolTable, key::Path};
-use thiserror::Error;
 
 use crate::{
     commands::{r#for::ForFrame, quit::QuitCodes},
@@ -16,7 +15,7 @@ use super::{ArgKind, CallAsm};
 
 pub const MAX_DO_FRAMES: usize = 127;
 
-#[derive(Error, PartialEq, Debug)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, thiserror::Error, Serialize, Deserialize)]
 pub enum QuitExitErrors {
     #[error("QUIT with an argument required")]
     ExpectedArgument,

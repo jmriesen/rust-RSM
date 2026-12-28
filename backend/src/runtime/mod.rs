@@ -16,7 +16,7 @@ use crate::{
         runtime::{DoFrame, DoSource, QuitExitErrors, push_do_frame},
     },
     indirect::IndirectVar,
-    intrinsic_functions::FunctionCodes,
+    intrinsic_functions::{FunctionCodes, TriggerError},
     line::LineAsm::{self},
     operators::{BinaryApply, UnaryApply},
     routine::Workspace,
@@ -41,13 +41,13 @@ use crate::r#do::runtime::MAX_DO_FRAMES;
 pub use stack::{Stack, StackValue};
 
 /// On of the standard defined mumps errors
-#[derive(Error, PartialEq, Debug)]
+#[derive(Error, PartialEq, Debug, Serialize, Deserialize, Clone)]
 pub(crate) enum MumpsRuntimeError {
     #[error("Undefined Index variable")]
     UndefinedIndexVariable,
     #[error("Not yet supported {}",.0)]
     #[allow(unused)]
-    NotYetSupported(&'static str),
+    NotYetSupported(String),
     #[error("Too few formal parameters")]
     ToManyArgumentsPassed,
     #[error("Line must have a formal list")]
@@ -64,6 +64,8 @@ pub(crate) enum MumpsRuntimeError {
     QuitError(#[from] QuitExitErrors),
     #[error("Expression syntax error")]
     ExpressionSyntax,
+    #[error("No true condition in $SELECT")]
+    NoTrueInSelect,
 }
 
 /// Anything that could go wrong during runtime.
@@ -154,7 +156,9 @@ StackAssembally! {
 
     IndirectVar,
 
+    TriggerError,
     TEMP,
+
 }
 
 #[cfg_attr(test, mutants::skip)]
@@ -180,7 +184,8 @@ impl Display for StackAssembally {
             StackAssembally::IntrinsicVar(_) => write!(f, "VarIn"),
             StackAssembally::NewStackAsm(_) => write!(f, "New"),
             StackAssembally::IndirectVar(_) => write!(f, "IndV"),
-            StackAssembally::TEMP(_) => f.write_str("UNKNOWN"),
+            StackAssembally::TriggerError(_) => write!(f, "error"),
+            StackAssembally::TEMP(x) => f.write_str(&format!("UNKNOWN {}", x.0)),
         }?;
         Ok(())
     }
@@ -372,11 +377,7 @@ impl<'a> Job<'a> {
                     StackAssembally::Jump(jump) => {
                         let should_jump = match jump.r#type {
                             JumpCodes::Conditional => !bool::from(self.stack.pop_val()?),
-                            JumpCodes::Unconditional => {
-                                // Should just be "true", but leaving as unimplemented!() until I have a
-                                // test case that uses this.
-                                unimplemented!()
-                            }
+                            JumpCodes::Unconditional => true,
                         };
                         if should_jump {
                             do_frame.pc().jump_offset(jump.target)
@@ -418,6 +419,7 @@ impl<'a> Job<'a> {
                     StackAssembally::IndirectVar(_) => {
                         Self::indrect_asm(&mut self.stack, do_frame)?
                     }
+                    StackAssembally::TriggerError(TriggerError(error)) => Err(error)?,
                 }
             } else {
                 //Pop the current program counter location.

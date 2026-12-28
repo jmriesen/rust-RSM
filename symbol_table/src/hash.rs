@@ -33,6 +33,8 @@ use std::{
     fmt::{self, Debug},
 };
 
+use serde::{Deserialize, Serialize};
+
 ///Required trait bounds for Keys in the `HashTable`
 pub trait Key: Eq + std::hash::Hash + Sized {
     //The special Error key.
@@ -41,7 +43,7 @@ pub trait Key: Eq + std::hash::Hash + Sized {
 }
 
 /// The `HashTable` is full so we could not insert a new entry.
-#[derive(Copy, Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, thiserror::Error, Serialize, Deserialize)]
 pub enum CreationError {
     #[error("TODO break down int more specific types")]
     Unspecified,
