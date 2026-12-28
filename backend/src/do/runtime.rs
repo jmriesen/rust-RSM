@@ -57,11 +57,8 @@ impl<'a> DoFrame<'a> {
     pub fn pc(&mut self) -> &mut ProgramCounter<'a> {
         self.pc.last_mut().unwrap()
     }
-    fn kind(&self) -> DoSource {
-        self.kind
-    }
-    pub fn return_value(&self) -> bool {
-        match self.kind() {
+    pub fn return_value_expected(&self) -> bool {
+        match self.kind {
             DoSource::Do => false,
             DoSource::DoArgLess => false,
             DoSource::Extrinsic => true,
@@ -187,7 +184,7 @@ impl<'a> Job<'a> {
         call_stack: &mut Vec<DoFrame<'a>>,
     ) -> Result<(), QuitExitErrors> {
         let do_frame = call_stack.last_mut().unwrap();
-        let expecting_return_value = do_frame.return_value();
+        let expecting_return_value = do_frame.return_value_expected();
 
         let result = if let Some(for_frame) = do_frame.for_stack.pop() {
             do_frame.pc().jump(for_frame.r#break);

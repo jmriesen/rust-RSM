@@ -4,9 +4,6 @@ use serde::{Deserialize, Serialize};
 use crate::runtime::MumpsRuntimeError;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
-#[allow(dead_code)]
-/// Placeholder instruction.
-/// Used to hold instructions that have not yet been implemented
 pub struct TriggerError(pub(crate) MumpsRuntimeError);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]

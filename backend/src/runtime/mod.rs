@@ -262,7 +262,7 @@ impl<'a> Job<'a> {
                             .chain(once("Quit:$Quit \"\" Quit\n"))
                             .collect();
                     let ast = frontend::parser::line_parser()
-                        .parse(dbg!(&error_recovery))
+                        .parse(&error_recovery)
                         .unwrap();
                     let mut code = ByteCode::new();
                     ast.compile(&mut code, &0);
@@ -387,7 +387,9 @@ impl<'a> Job<'a> {
                         IntrinsicVar::Test => {
                             self.stack.push_val(do_frame.test.into());
                         }
-                        IntrinsicVar::Quit => self.stack.push_val(do_frame.return_value().into()),
+                        IntrinsicVar::Quit => {
+                            self.stack.push_val(do_frame.return_value_expected().into())
+                        }
                         _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
                     },
                     StackAssembally::NewStackAsm(new) => {
