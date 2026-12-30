@@ -390,6 +390,13 @@ impl<'a> Job<'a> {
                         IntrinsicVar::Quit => {
                             self.stack.push_val(do_frame.return_value_expected().into())
                         }
+                        IntrinsicVar::StackVar => {
+                            //NOTE: The first "do stack" was not actually created by a do (it is the
+                            //REPL) the -1 accounts for that.
+                            //This value can also be thought of as the index of the current stack.
+                            let depth = self.call_stack.len() - 1;
+                            self.stack.push_val(depth.to_string().as_str().try_into().expect("Mumps string support larger numbers then max stack depth. (by a lot)"));
+                        }
                         _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
                     },
                     StackAssembally::NewStackAsm(new) => {
