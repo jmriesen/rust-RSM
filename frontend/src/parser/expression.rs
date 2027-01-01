@@ -69,6 +69,7 @@ fn op_b_code<'src>() -> impl Parser<'src, &'src str, Binary, Extra<'src>> {
         just("-").to(Binary::Sub),
         just("=").to(Binary::Equal),
         just("\\").to(Binary::IntDivide),
+        just("_").to(Binary::Concatenate),
         // Indirect pattern matching is handle just like any other binary expression.
         //
         // Note We do want to consume the indirect marker as what follows is just the expression to

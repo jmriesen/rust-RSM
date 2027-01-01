@@ -13,6 +13,8 @@
  w !,"foo"="bar"
  w !,"Divide"
  . w !,9\2
+ w !,"Concatenate"
+ w !,"A"_"B"
 
 ---Output:
 Add
@@ -28,3 +30,5 @@ Equality
 1
 0
 Divide
+Concatenate
+AB

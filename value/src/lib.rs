@@ -80,6 +80,10 @@ impl Value {
     pub const fn empty() -> Self {
         Self(Vec::new())
     }
+
+    pub fn concat(&self, second: Value) -> Value {
+        Self([self.0.clone(), second.0].concat())
+    }
 }
 
 impl Default for Value {
