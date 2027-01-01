@@ -411,28 +411,18 @@ impl<'a> Job<'a> {
                             do_frame.pc().jump_offset(jump.target)
                         }
                     }
-                    StackAssembally::IntrinsicVar(var) => 
-                    self.stack.push_val(
-                    match var {
-                        IntrinsicVar::Test => {
-                            do_frame.test.into()
-                        }
-                        IntrinsicVar::Quit => {
-                            do_frame.return_value_expected().into()
-                        }
+                    StackAssembally::IntrinsicVar(var) => self.stack.push_val(match var {
+                        IntrinsicVar::Test => do_frame.test.into(),
+                        IntrinsicVar::Quit => do_frame.return_value_expected().into(),
                         IntrinsicVar::StackVar => {
                             //NOTE: The first "do stack" was not actually created by a do (it is the
                             //REPL) the -1 accounts for that.
                             //This value can also be thought of as the index of the current stack.
                             let depth = self.call_stack.len() - 1;
-                            depth.to_string().as_str().try_into().expect("Mumps string support larger numbers then max stack depth. (by a lot)")
+                            depth.into()
                         }
-                        IntrinsicVar::X => {
-                            self.x.to_string().as_str().try_into().expect("Mumps string support larger numbers then max stack depth. (by a lot)")
-                        },
-                        IntrinsicVar::Y => {
-                            self.y.to_string().as_str().try_into().expect("Mumps string support larger numbers then max stack depth. (by a lot)")
-                        },
+                        IntrinsicVar::X => self.x.into(),
+                        IntrinsicVar::Y => self.y.into(),
                         _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
                     }),
                     StackAssembally::NewStackAsm(new) => {

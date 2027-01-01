@@ -64,3 +64,19 @@ impl From<Number> for bool {
         (&value).into()
     }
 }
+
+macro_rules! impl_number {
+    ($kind:ty) => {
+        impl From<$kind> for Value {
+            fn from(value: $kind) -> Self {
+                value
+                    .to_string()
+                    .as_str()
+                    .try_into()
+                    .expect("Mumps string support larger numbers rust intrinsic number types")
+            }
+        }
+    };
+}
+impl_number!(u16);
+impl_number!(usize);
