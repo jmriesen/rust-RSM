@@ -31,7 +31,10 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::fmt::{Debug, Display, Formatter};
+use std::{
+    fmt::{Debug, Display, Formatter},
+    io::Write,
+};
 use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
@@ -80,8 +83,6 @@ pub(crate) enum RuntimeError {
 
 pub struct Job<'a> {
     workspace: &'a Workspace,
-    //TODO: Replace with a proper output device later.
-    pub buffer: String,
     /// Stack of values
     stack: stack::Stack,
     symbol_table: SymbolTable,
@@ -222,7 +223,6 @@ impl<'a> Job<'a> {
         symbol_table.push_new_frame();
         let mut job = Self {
             workspace,
-            buffer: String::new(),
             stack: stack::Stack::new(),
             symbol_table,
             error: None,
@@ -241,9 +241,9 @@ impl<'a> Job<'a> {
         job
     }
 
-    pub fn run(&mut self) -> anyhow::Result<()> {
+    pub fn run(&mut self, screen: &mut dyn Write) -> anyhow::Result<()> {
         while {
-            match self.run_inner() {
+            match self.run_inner(screen) {
                 //Exit without error.
                 Ok(()) => false,
                 Err(RuntimeError::StackMachine(x)) => Err(x)?,
@@ -276,18 +276,18 @@ impl<'a> Job<'a> {
         Ok(())
     }
 
-    fn run_inner(&mut self) -> Result<(), RuntimeError> {
+    fn run_inner(&mut self, screen: &mut dyn Write) -> Result<(), RuntimeError> {
         Ok(while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
-                        WriteCodes::Bang => self.buffer.push('\n'),
+                        WriteCodes::Bang => write!(screen, "\r\n").unwrap(),
                         WriteCodes::Clear => todo!(),
                         WriteCodes::Tab => todo!(),
                         WriteCodes::Expression => {
                             let value = self.stack.pop_val()?;
-                            self.buffer
-                                .push_str(core::str::from_utf8(value.content()).unwrap());
+                            write!(screen, "{}", core::str::from_utf8(value.content()).unwrap())
+                                .unwrap()
                         }
                     },
                     StackAssembally::Value(value) => {
@@ -477,6 +477,7 @@ mod test {
         print_errors,
     };
     use rstest::rstest;
+    use std::io::Write;
     use symbol_table::Ident;
 
     fn run_code_check_output(content: &str) {
@@ -492,13 +493,24 @@ mod test {
             },
         )));
 
+        let mut terminal = vt100::Parser::default();
+        //Make parser really large to prevent output from getting truncated.
+        terminal.set_size(1000.try_into().unwrap(), 1000.try_into().unwrap());
+
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
             &source,
         );
-        job.run().with_context(|| format!("\n{job}")).unwrap();
+        job.run(&mut terminal)
+            .with_context(|| format!("\n{job}"))
+            .unwrap();
 
-        assert_eq!(job.buffer, test_file.output);
+        //Adding end marker so vt100 does not strip trailing new lines.
+        write!(terminal, ":END_MARK").unwrap();
+        let mut output = test_file.output.clone();
+        output.push_str(":END_MARK");
+
+        assert_eq!(terminal.screen().contents(), output);
         // All values must be used if they were added
         assert_eq!(job.stack, stack::Stack::new());
         // We should exit all the do stacks
