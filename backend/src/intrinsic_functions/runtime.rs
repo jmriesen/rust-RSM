@@ -17,11 +17,11 @@ impl<'a> Job<'a> {
 
         symbol_table: &mut SymbolTable,
     ) -> anyhow::Result<()> {
-        match function {
+        let value = match function {
             FunctionCodes::Data => {
                 let var = stack.pop_var();
                 let data = symbol_table.data(&var);
-                stack.push_val(data.into());
+                data.into()
             }
             FunctionCodes::Order(kind) => {
                 let direction = match kind {
@@ -37,7 +37,7 @@ impl<'a> Job<'a> {
                 };
                 let var = stack.pop_bound();
                 let order = symbol_table.order(&var, direction);
-                stack.push_val(order.unwrap_or_default());
+                order.unwrap_or_default()
             }
             FunctionCodes::Query(kind) => {
                 let direction = match kind {
@@ -53,10 +53,21 @@ impl<'a> Job<'a> {
                 };
                 let var = stack.pop_bound();
                 let query = symbol_table.query(&var, direction);
-                stack.push_val(query.map_or(Value::empty(), |x| x.to_string().parse().unwrap()));
+                query.map_or(Value::empty(), |x| x.to_string().parse().unwrap())
+            }
+            FunctionCodes::Justify(kind) => {
+                //
+                let arg_2 = match kind {
+                    Kind1Optional::Default => None,
+                    Kind1Optional::One => Some(stack.pop_val()?),
+                };
+                let arg_1 = stack.pop_val()?;
+                let value = stack.pop_val()?;
+                value.justify(arg_1.into(), arg_2.map(|x| x.into()))
             }
             _ => todo!("not yet supported"),
-        }
+        };
+        stack.push_val(value);
         Ok(())
     }
 }

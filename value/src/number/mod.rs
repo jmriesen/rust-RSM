@@ -179,34 +179,53 @@ impl Number {
 
 impl From<Value> for Number {
     fn from(value: Value) -> Self {
-        let is_sign_character = |x: &&u8| **x == b'-' || **x == b'+';
-        let value = &value.0[..];
+        let (is_negative, integer, decimal, exponent) = extract_components(&value);
 
-        let sign = value.iter().take_while(is_sign_character);
-        let tail = value.iter().skip_while(is_sign_character);
-
-        //Pulling of integer part
-        let integer = tail.clone().take_while(|x| x.is_ascii_digit());
-        let mut tail = tail.skip_while(|x| x.is_ascii_digit());
-        let exponent = integer.clone().count();
-
-        //Pulling out decimal part.
-        let has_decimal_point = tail.next() == Some(&b'.');
-        let decimal = tail.take_while(|x| x.is_ascii_digit() && has_decimal_point);
-
-        let digits = integer.chain(decimal).map(|x| (x - b'0') as i8);
+        let digits = integer.iter().chain(decimal).map(|x| (x - b'0') as i8);
 
         let mut num = Number {
             mantissa: iter::once(0).chain(digits).collect(),
             exponent,
         };
 
-        let is_negative = sign.filter(|x| **x == b'-').count() % 2 == 1;
         if is_negative {
             num.negate();
         };
         num
     }
+}
+
+pub fn extract_components(value: &Value) -> (bool, &[u8], &[u8], usize) {
+    //can I create a helper to extract what I need?
+    let is_sign_character = |x: &u8| *x == b'-' || *x == b'+';
+    let mut tail = &value.0[..];
+    let mut split_off = |predicate: &dyn Fn(&u8) -> bool| {
+        let splitting_point = tail
+            .iter()
+            .position(|x| !predicate(x))
+            .unwrap_or(tail.len());
+        let (next, rest) = tail.split_at(splitting_point);
+        tail = rest;
+        next
+    };
+
+    //Pulling of sign part
+    let sign = split_off(&is_sign_character);
+
+    //Pulling of integer part
+    let integer = split_off(&|x: &u8| x.is_ascii_digit());
+    let exponent = integer.len();
+
+    //Pulling out decimal part.
+    let decimal_points = split_off(&|x| *x == b'.');
+    let decimal = if decimal_points.len() == 1 {
+        split_off(&|x| x.is_ascii_digit())
+    } else {
+        &[]
+    };
+
+    let is_negative = sign.iter().filter(|x| **x == b'-').count() % 2 == 1;
+    (is_negative, integer, decimal, exponent)
 }
 
 impl From<Number> for Value {

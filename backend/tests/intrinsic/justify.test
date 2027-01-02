@@ -1,0 +1,35 @@
+---Routine entry:
+ ; Based off M[UMPS] By Example written by Ed de Moel
+ Set X=12.35
+ w !,$Justify(X,6)
+ w !,$Justify(X,5)
+ w !,$Justify(X,4)
+ w !,$Justify(X,3)
+ w !,$Justify(X,7,4)
+ w !,$Justify(X,7,3)
+ w !,$Justify(X,7,2)
+ w !,$Justify(X,7,1)
+ w !,$Justify(X,7,0)
+ w !,$Justify(X,1,1)
+ Set Y=197
+ w !,$Justify(Y,7,2)
+ w !,$Justify(Y,2,0)
+ Set Z="A"
+ w !,$Justify(Z,5)
+ w !,$Justify(Z,5,2)
+---Output:
+
+ 12.35
+12.35
+12.35
+12.35
+12.3500
+ 12.350
+  12.35
+   12.4
+     12
+12.4
+ 197.00
+197
+    A
+ 0.00
