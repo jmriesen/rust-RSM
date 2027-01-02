@@ -37,6 +37,8 @@ mod arbitrary;
 mod constants;
 mod number;
 pub use number::Number;
+
+use crate::number::extract_components;
 /// An M Value.
 ///
 /// # Type conversions:
@@ -79,6 +81,53 @@ impl Value {
     /// Creates a new empty Value
     pub const fn empty() -> Self {
         Self(Vec::new())
+    }
+
+    pub fn concat(&self, second: Value) -> Value {
+        Self([self.0.clone(), second.0].concat())
+    }
+
+    pub fn justify(&self, target_len: usize, arg_2: Option<usize>) -> Value {
+        let mut new = if let Some(num_deci) = arg_2 {
+            let mut new = vec![];
+            let (is_negative, integer, decimal, _exponent) = extract_components(&self);
+            if is_negative {
+                new.push(b'-');
+            }
+            if integer.is_empty() {
+                new.push(b'0');
+            } else {
+                new.extend(integer);
+            }
+
+            //Insert this after the fact.
+            new.extend(
+                decimal
+                    .iter()
+                    .chain(std::iter::repeat(&b'0'))
+                    .take(num_deci + 1),
+            );
+            let rounding_digit = new
+                .pop()
+                .expect("we just pushed at least one decimal digit.");
+
+            //Insert
+            if rounding_digit >= b'5' {
+                *new.last_mut().unwrap() += 1;
+            }
+            if num_deci != 0 {
+                new.insert(new.len() - num_deci, b'.');
+            }
+            Self(new)
+        } else {
+            self.clone()
+        };
+
+        for _ in new.0.len()..target_len {
+            new.0.insert(0, b' ');
+        }
+
+        new
     }
 }
 

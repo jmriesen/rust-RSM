@@ -96,7 +96,7 @@ impl Compile for IntrinsicFunction {
                 function.compile(comp, &(FunctionCodes::Fnumber))
             }
             IntrinsicFunction::Justify(function) => {
-                function.compile(comp, &(FunctionCodes::Justify))
+                function.compile(comp, &FunctionCodes::Justify(kind1(&function)))
             }
             IntrinsicFunction::Length(function) => function.compile(comp, &(FunctionCodes::Length)),
             IntrinsicFunction::Piece(function) => function.compile(comp, &(FunctionCodes::Piece)),

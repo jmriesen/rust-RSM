@@ -27,7 +27,7 @@ pub enum FunctionCodes {
     Extract,
     Find,
     Fnumber,
-    Justify,
+    Justify(Kind1Optional),
     Length,
     Piece,
     Random,

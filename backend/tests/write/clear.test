@@ -1,0 +1,8 @@
+---Routine entry:
+ w "WRITING SOME TEXT",!
+ w "WRITING SOME MORE TEXT"
+; Clearing screen
+ w # 
+ w "This should be the only text on screen"
+---Output:
+This should be the only text on screen

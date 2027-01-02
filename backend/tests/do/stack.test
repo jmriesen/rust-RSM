@@ -1,0 +1,22 @@
+---Routine entry:
+ w "initial Value:",$stack,!
+ d A
+ w "end Value:",$stack,!
+ q
+A
+ write "A:",$stack,!
+ d  
+ . write "A_do:",$stack,!
+ d B
+ q
+B
+ write "B:",$stack,!
+ q
+
+---Output:
+initial Value:0
+A:1
+A_do:2
+B:2
+end Value:0
+

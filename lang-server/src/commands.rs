@@ -1,4 +1,4 @@
-use std::{collections::HashMap, str::FromStr, sync::RwLock};
+use std::{collections::HashMap, io::Cursor, str::FromStr, sync::RwLock};
 
 use backend::{compile_routine, runtime::Job, Workspace};
 use serde_json::Value;
@@ -71,9 +71,10 @@ impl Commands {
                                 Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
                                 &source,
                             );
+                            let mut output = Cursor::new(vec![]);
                             //NOTE: We don't have a good way of displaying this right now.
-                            let _ = job.run();
-                            job.buffer.clone()
+                            let _ = job.run(&mut output);
+                            String::from_utf8(output.into_inner()).unwrap()
                         }
                         Err(errs) => {
                             format!(

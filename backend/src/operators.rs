@@ -12,6 +12,7 @@ impl BinaryApply for Binary {
             Binary::Add => (Number::from(first) + Number::from(second)).into(),
             Binary::Sub => (Number::from(first) - Number::from(second)).into(),
             Binary::Equal => (first == second).into(),
+            Binary::Concatenate => first.concat(second),
             _ => {
                 todo!()
             }

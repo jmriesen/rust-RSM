@@ -31,7 +31,10 @@ use ir::{
     operators::{Binary, Unary},
 };
 use serde::{Deserialize, Serialize};
-use std::fmt::{Debug, Display, Formatter};
+use std::{
+    fmt::{Debug, Display, Formatter},
+    io::Write,
+};
 use symbol_table::{CreationError, Ident, SymbolTable};
 use thiserror::Error;
 use value::Value;
@@ -80,8 +83,6 @@ pub(crate) enum RuntimeError {
 
 pub struct Job<'a> {
     workspace: &'a Workspace,
-    //TODO: Replace with a proper output device later.
-    pub buffer: String,
     /// Stack of values
     stack: stack::Stack,
     symbol_table: SymbolTable,
@@ -89,6 +90,9 @@ pub struct Job<'a> {
     call_stack: Vec<DoFrame<'a>>,
 
     error: Option<MumpsRuntimeError>,
+    //
+    x: u16,
+    y: u16,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug)]
@@ -222,11 +226,12 @@ impl<'a> Job<'a> {
         symbol_table.push_new_frame();
         let mut job = Self {
             workspace,
-            buffer: String::new(),
             stack: stack::Stack::new(),
             symbol_table,
             error: None,
             call_stack: vec![],
+            x: 0,
+            y: 0,
         };
         push_do_frame(
             routine.clone(),
@@ -241,9 +246,9 @@ impl<'a> Job<'a> {
         job
     }
 
-    pub fn run(&mut self) -> anyhow::Result<()> {
+    pub fn run(&mut self, screen: &mut impl Write) -> anyhow::Result<()> {
         while {
-            match self.run_inner() {
+            match self.run_inner(screen) {
                 //Exit without error.
                 Ok(()) => false,
                 Err(RuntimeError::StackMachine(x)) => Err(x)?,
@@ -276,18 +281,41 @@ impl<'a> Job<'a> {
         Ok(())
     }
 
-    fn run_inner(&mut self) -> Result<(), RuntimeError> {
+    fn run_inner(&mut self, screen: &mut impl Write) -> Result<(), RuntimeError> {
         Ok(while let Some(do_frame) = self.call_stack.last_mut() {
             if let Some(instruction) = do_frame.pc().next().cloned() {
                 match instruction {
                     StackAssembally::WriteCodes(write_codes) => match write_codes {
-                        WriteCodes::Bang => self.buffer.push('\n'),
-                        WriteCodes::Clear => todo!(),
-                        WriteCodes::Tab => todo!(),
+                        WriteCodes::Bang => {
+                            write!(screen, "\r\n").unwrap();
+                            self.x = 0;
+                            self.y += 1;
+                        }
+                        WriteCodes::Clear => {
+                            //Erase display
+                            write!(screen, "\x1b[2J").unwrap();
+                            //Place cursor at 0,0
+                            write!(screen, "\x1b[H").unwrap();
+                            //TODO: Deal with the non TTY case
+                        }
+                        WriteCodes::Tab => {
+                            let value = self.stack.pop_val()?;
+                            let target_col: u16 = core::str::from_utf8(value.content())
+                                .unwrap()
+                                .parse()
+                                .unwrap();
+                            while self.x < target_col {
+                                screen.write(b" ").unwrap();
+
+                                self.x += 1;
+                            }
+                        }
+
                         WriteCodes::Expression => {
                             let value = self.stack.pop_val()?;
-                            self.buffer
-                                .push_str(core::str::from_utf8(value.content()).unwrap());
+                            let data = value.content();
+                            screen.write(data).unwrap();
+                            self.x += data.len() as u16;
                         }
                     },
                     StackAssembally::Value(value) => {
@@ -383,15 +411,20 @@ impl<'a> Job<'a> {
                             do_frame.pc().jump_offset(jump.target)
                         }
                     }
-                    StackAssembally::IntrinsicVar(var) => match var {
-                        IntrinsicVar::Test => {
-                            self.stack.push_val(do_frame.test.into());
+                    StackAssembally::IntrinsicVar(var) => self.stack.push_val(match var {
+                        IntrinsicVar::Test => do_frame.test.into(),
+                        IntrinsicVar::Quit => do_frame.return_value_expected().into(),
+                        IntrinsicVar::StackVar => {
+                            //NOTE: The first "do stack" was not actually created by a do (it is the
+                            //REPL) the -1 accounts for that.
+                            //This value can also be thought of as the index of the current stack.
+                            let depth = self.call_stack.len() - 1;
+                            depth.into()
                         }
-                        IntrinsicVar::Quit => {
-                            self.stack.push_val(do_frame.return_value_expected().into())
-                        }
+                        IntrinsicVar::X => self.x.into(),
+                        IntrinsicVar::Y => self.y.into(),
                         _ => Err(anyhow!("var not yet implemented:{var:?}"))?,
-                    },
+                    }),
                     StackAssembally::NewStackAsm(new) => {
                         let NewStackAsm {
                             number_of_variables,
@@ -485,13 +518,33 @@ mod test {
             },
         )));
 
+        let mut terminal = vt100::Parser::default();
+        //Make parser really large to prevent output from getting truncated.
+        terminal.set_size(1000.try_into().unwrap(), 1000.try_into().unwrap());
+
         let mut job = Job::new(
             Ident::try_from(test_file.routine[0].0.as_str()).unwrap(),
             &source,
         );
-        job.run().with_context(|| format!("\n{job}")).unwrap();
+        job.run(&mut terminal)
+            .with_context(|| format!("\n{job}"))
+            .unwrap();
 
-        assert_eq!(job.buffer, test_file.output);
+        //Adding end marker so vt100 does not strip trailing new lines.
+
+        assert_eq!(
+            terminal.screen().contents(),
+            //Content strips trailing newlines.
+            //Grumble Grumble Grumble
+            //They are technically making an unwanted change to the
+            //emulators behavior.
+            //Grumble Grumble Grumble
+            //But it is not worth trying to extract the string without the trimming.
+            //(I tried and wasted 2 hours)
+            //May report it upstream and ask them to remove the unwanted deviation.
+            //For now modifying expected value to match
+            test_file.output.trim_end_matches("\n")
+        );
         // All values must be used if they were added
         assert_eq!(job.stack, stack::Stack::new());
         // We should exit all the do stacks
