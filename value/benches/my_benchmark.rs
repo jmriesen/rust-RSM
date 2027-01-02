@@ -1,5 +1,5 @@
 use criterion::{BatchSize, Criterion, black_box, criterion_group, criterion_main};
-use rand::prelude::*;
+use rand::{RngExt, prelude::*};
 use std::str::FromStr;
 use value::Number;
 
